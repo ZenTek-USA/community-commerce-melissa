@@ -9,11 +9,14 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   Gift,
+  Info,
   Loader2,
   MapPin,
   Ticket,
+  Trophy,
   Users,
 } from "lucide-react";
 import Navbar from "@/components/Navbar";
@@ -22,7 +25,10 @@ import LaunchBanner from "@/components/LaunchBanner";
 import MemberModal from "@/components/MemberModal";
 import PageTitle from "@/components/PageTitle";
 import TermsAgreement from "@/components/TermsAgreement";
+import CardinalChristmasRegistrationForm from "@/components/CardinalChristmasRegistrationForm";
 import {
+  CARDINAL_CHRISTMAS_INFO_HREF,
+  CARDINAL_CHRISTMAS_PROGRAM_DOCX_HREF,
   DEFAULT_TENT_SPACE_OPTION,
   OKTOBERFEST_PRICE_LABEL,
   TENT_SPACE_OPTIONS,
@@ -116,6 +122,23 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
               </span>
             </span>
           </div>
+          {event.moreInfoHref && (
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              <Link
+                href={event.moreInfoHref}
+                className="btn-red px-4 py-2.5 rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-md hover:scale-[1.02] transition inline-flex items-center gap-2"
+              >
+                <Info className="w-4 h-4" />
+                <span>More Information &amp; Program Guide</span>
+              </Link>
+              <a
+                href="#register"
+                className="px-4 py-2.5 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white text-xs font-bold uppercase tracking-wider transition"
+              >
+                Jump to Registration Form ↓
+              </a>
+            </div>
+          )}
         </div>
       </section>
 
@@ -149,10 +172,50 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
           {event.id === "tent-or-treat" ? (
             <TentOrTreatForms event={event} />
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              <div className="lg:col-span-5 space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-28">
                 <img src={event.image} alt={event.title} className="w-full rounded-2xl border border-slate-200 shadow-lg bg-slate-900" />
-                {event.id === "oktoberfest" ? (
+                {event.id === "cardinal-christmas" ? (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3.5 shadow-xs">
+                    <p className="text-xs font-bold uppercase tracking-widest text-red-700">
+                      Shop Local · Support Melissa
+                    </p>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      Create a festive display in your storefront or window featuring the Cardinal, be included on the official <strong>Melissa Cardinal Christmas Trail Map &amp; Passport</strong>, and bring families and visitors to your location!
+                    </p>
+                    <div className="pt-2 border-t border-slate-100 space-y-1.5 text-sm text-slate-700">
+                      <p>
+                        <strong>Trail Dates:</strong> Opens Black Friday · Thanksgiving Weekend – Dec 31
+                      </p>
+                      <p>
+                        <strong>7 Competition Categories:</strong> Cardinal&apos;s Choice, Clark Griswold Award, Christmas Humor, Best Business Theme, Best Christmas Story, Nonprofit/Church &amp; School/Youth.
+                      </p>
+                      <p className="flex items-start gap-1.5">
+                        <Trophy className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        <span>
+                          <strong>Grand Champion:</strong> <em>The Golden Cardinal</em> traveling trophy + employee donut &amp; coffee breakfast!
+                        </span>
+                      </p>
+                    </div>
+                    <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
+                      <Link
+                        href={CARDINAL_CHRISTMAS_INFO_HREF}
+                        className="w-full btn-red py-2.5 px-4 rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-sm hover:scale-[1.01] transition inline-flex items-center justify-center gap-2"
+                      >
+                        <Info className="w-4 h-4" />
+                        <span>More Information &amp; Program Guide</span>
+                      </Link>
+                      <a
+                        href={CARDINAL_CHRISTMAS_PROGRAM_DOCX_HREF}
+                        download
+                        className="w-full py-2 px-4 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider transition inline-flex items-center justify-center gap-2"
+                      >
+                        <Download className="w-3.5 h-3.5 text-red-700" />
+                        <span>Download Program Info (.docx)</span>
+                      </a>
+                    </div>
+                  </div>
+                ) : event.id === "oktoberfest" ? (
                   <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
                     <p className="text-xs font-bold uppercase tracking-widest text-red-700">Admission</p>
                     <p className="text-sm text-slate-700"><strong>Members:</strong> free, plus one guest</p>
@@ -210,9 +273,15 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
                 )}
               </div>
 
-              <div className="lg:col-span-7 space-y-6">
+              <div id="register" className="lg:col-span-7 space-y-6 scroll-mt-28">
                 {event.registrationRequired === false ? (
                   <NoRegistrationRequiredCard event={event} />
+                ) : event.id === "cardinal-christmas" ? (
+                  <CardinalChristmasRegistrationForm
+                    key={portal.member?.email || "cardinal-guest"}
+                    variant="light"
+                    memberDefaults={portal.member}
+                  />
                 ) : event.id === "oktoberfest" || event.id === "christmas-networking" ? (
                   <OktoberfestForm key={portal.member?.email || "guest"} event={event} portal={portal} />
                 ) : (

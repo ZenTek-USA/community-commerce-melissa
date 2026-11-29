@@ -13,9 +13,11 @@ import {
   Sparkles,
   ExternalLink,
   CheckCircle2,
+  Info,
 } from "lucide-react";
 import { MOCK_EVENTS } from "@/data/mockData";
 import {
+  CARDINAL_CHRISTMAS_INFO_HREF,
   formatEventDateLabel,
   getNextUpcomingEvents,
   resolveSiteEventForItem,
@@ -75,6 +77,7 @@ export default function HomeUpcomingEvents({
             const isRegistrationNotRequired =
               evt.registrationRequired === false || siteEvent?.registrationRequired === false;
             const isToyDrive = siteEvent?.id === "christmas-toy-drive";
+            const isCardinalChristmas = siteEvent?.id === "cardinal-christmas";
             const isLunch =
               siteEvent?.id === "lunch-and-learn" || siteEvent?.id === "pack-with-purpose";
             const isPackWithPurpose = siteEvent?.id === "pack-with-purpose";
@@ -84,6 +87,8 @@ export default function HomeUpcomingEvents({
             const kicker = siteEvent?.kicker || evt.category;
             const dateLabel = formatEventDateLabel(evt.date, siteEvent?.dateLabel);
             const detailsHref = siteEvent?.href || evt.registerHref || "/events";
+            const moreInfoHref =
+              evt.moreInfoHref || siteEvent?.moreInfoHref || (isCardinalChristmas ? CARDINAL_CHRISTMAS_INFO_HREF : "");
 
             return (
               <div
@@ -96,7 +101,9 @@ export default function HomeUpcomingEvents({
                     <img
                       src={evt.image}
                       alt={evt.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      className={`w-full h-full object-cover ${
+                        isCardinalChristmas ? "object-top" : ""
+                      } group-hover:scale-105 transition-transform duration-500`}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#151922] via-[#151922]/30 to-black/40" />
 
@@ -160,7 +167,32 @@ export default function HomeUpcomingEvents({
 
                 {/* Card Actions Footer */}
                 <div className="p-6 pt-2 border-t border-white/10 bg-[#12161f] space-y-2.5">
-                  {isRegistrationNotRequired ? (
+                  {isCardinalChristmas && siteEvent ? (
+                    <div className="space-y-2">
+                      <button
+                        onClick={() => onOpenRegistration(siteEvent, "participant")}
+                        className="w-full btn-red py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] transition flex items-center justify-center gap-2"
+                      >
+                        <Building2 className="w-4 h-4" />
+                        <span>Register Your Display</span>
+                      </button>
+                      <div className="flex items-center justify-between text-xs pt-1 px-1">
+                        <Link
+                          href={moreInfoHref}
+                          className="text-amber-300 hover:text-amber-200 font-bold inline-flex items-center gap-1 underline underline-offset-2 transition"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                          <span>More Information</span>
+                        </Link>
+                        <Link
+                          href={detailsHref}
+                          className="text-slate-400 hover:text-white underline underline-offset-2 transition"
+                        >
+                          Full Registration Page →
+                        </Link>
+                      </div>
+                    </div>
+                  ) : isRegistrationNotRequired ? (
                     <div className="space-y-2">
                       <div className="w-full py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider bg-white/5 border border-white/15 text-slate-100 flex items-center justify-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />

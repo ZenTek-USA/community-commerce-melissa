@@ -9,6 +9,10 @@ import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/html";
 import { resolvePortalAuth } from "@/lib/member-portal-session";
 import {
+  formatCardinalChristmasEmailDetails,
+  type CardinalChristmasFormDetails,
+} from "@/lib/cardinal-christmas";
+import {
   CHRISTMAS_NETWORKING_PROMO_CODE,
   OKTOBERFEST_PROMO_CODE,
   TENT_OR_TREAT_PROMO_CODE,
@@ -41,6 +45,7 @@ async function notifyStaffAndGuest({
   additionalGuests,
   notes,
   confirmation,
+  cardinalChristmas,
 }: {
   eventTitle: string;
   pathLabel: string;
@@ -53,20 +58,32 @@ async function notifyStaffAndGuest({
   additionalGuests?: { name: string; email: string; phone: string }[];
   notes: string;
   confirmation: string;
+  cardinalChristmas?: CardinalChristmasFormDetails;
 }) {
-  const details = {
-    Event: eventTitle,
-    Path: pathLabel,
-    Name: name,
-    Email: email,
-    Phone: phone || "N/A",
-    "Business / Company": company || "N/A",
-    Guests: guests,
-    "Additional guests": additionalGuests?.length
-      ? additionalGuests.map((guest, index) => `Guest ${index + 2}: ${guest.name} <${guest.email}>${guest.phone ? ` ${guest.phone}` : ""}`).join("; ")
-      : "None",
-    Notes: notes || "None",
-  };
+  const details: Record<string, string> = cardinalChristmas
+    ? {
+        Event: eventTitle,
+        Path: pathLabel,
+        ...formatCardinalChristmasEmailDetails(cardinalChristmas),
+      }
+    : {
+        Event: eventTitle,
+        Path: pathLabel,
+        Name: name,
+        Email: email,
+        Phone: phone || "N/A",
+        "Business / Company": company || "N/A",
+        Guests: guests,
+        "Additional guests": additionalGuests?.length
+          ? additionalGuests
+              .map(
+                (guest, index) =>
+                  `Guest ${index + 2}: ${guest.name} <${guest.email}>${guest.phone ? ` ${guest.phone}` : ""}`,
+              )
+              .join("; ")
+          : "None",
+        Notes: notes || "None",
+      };
 
   await saveContactToDb({
     email,
@@ -76,15 +93,30 @@ async function notifyStaffAndGuest({
   });
 
   const formatted = Object.entries(details)
-    .map(([key, val]) => `<tr><td style="padding:6px 12px;font-weight:bold">${escapeHtml(key)}</td><td style="padding:6px 12px">${escapeHtml(val)}</td></tr>`)
+    .map(
+      ([key, val]) =>
+        `<tr><td style="padding:6px 12px;font-weight:bold;border-bottom:1px solid #e2e8f0;vertical-align:top">${escapeHtml(key)}</td><td style="padding:6px 12px;border-bottom:1px solid #e2e8f0">${escapeHtml(val)}</td></tr>`,
+    )
     .join("");
+
+  const cardinalSummaryHtml = cardinalChristmas
+    ? `
+      <p><strong>Organization:</strong> ${escapeHtml(cardinalChristmas.organizationName)}<br/>
+      <strong>Display Location:</strong> ${escapeHtml(cardinalChristmas.displayAddress)}${
+        cardinalChristmas.cardinalName
+          ? `<br/><strong>Cardinal Name:</strong> ${escapeHtml(cardinalChristmas.cardinalName)}`
+          : ""
+      }</p>
+      <p>Program Guide &amp; Trail Details: <a href="https://communitycommercemelissa.org/events/cardinal-christmas/info">communitycommercemelissa.org/events/cardinal-christmas/info</a></p>
+    `
+    : "";
 
   await Promise.allSettled([
     sendEmail({
       to: "info@communitycommercemelissa.org",
       replyTo: email,
-      subject: `${formType}: ${name}`,
-      html: `<h2>${escapeHtml(formType)}</h2><table>${formatted}</table>`,
+      subject: `${formType}: ${company || name}`,
+      html: `<h2>${escapeHtml(formType)}</h2><table style="border-collapse:collapse;font-family:sans-serif;font-size:14px">${formatted}</table>`,
     }),
     sendEmail({
       to: email,
@@ -94,6 +126,7 @@ async function notifyStaffAndGuest({
         <p>Hello ${escapeHtml(name)},</p>
         <p>${escapeHtml(confirmation)}</p>
         <p><strong>${escapeHtml(eventTitle)}</strong></p>
+        ${cardinalSummaryHtml}
         <p>Questions? Reply to this email or write info@communitycommercemelissa.org.</p>
       `,
       text: `${confirmation} ${eventTitle}`,
@@ -109,7 +142,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const { eventId, path, name, email, phone, company, guests, additionalGuests, notes, spaceOption } = parsed.value;
+    const {
+      eventId,
+      path,
+      name,
+      email,
+      phone,
+      company,
+      guests,
+      additionalGuests,
+      notes,
+      spaceOption,
+      cardinalChristmas,
+    } = parsed.value;
     const event = getSiteEvent(eventId);
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
@@ -142,7 +187,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const formType = eventRegistrationFormType(eventId, path, rawPromo, spaceOption);
+    const formType = eventRegistrationFormType(
+      eventId,
+      path,
+      rawPromo,
+      spaceOption,
+      cardinalChristmas,
+    );
     const confirmation = eventConfirmationCopy(eventId, path);
     const isComplimentaryTentStandard =
       eventId === "tent-or-treat" &&
@@ -158,26 +209,28 @@ export async function POST(request: Request) {
       path === "guest" &&
       oktoberfestPromoCodeMatches(rawPromo);
     const pathLabel =
-      path === "member"
-        ? "Member (complimentary)"
-        : path === "guest"
-          ? isComplimentaryOktoberfestGuest
-            ? `Guest (Complimentary — Coupon ${OKTOBERFEST_PROMO_CODE})`
-            : isComplimentaryChristmasGuest
-              ? `Guest (Complimentary — Coupon ${CHRISTMAS_NETWORKING_PROMO_CODE})`
-              : "Guest ($20)"
-          : path === "sponsor"
-            ? isComplimentaryTentStandard
-              ? `${getTentSpaceOption(spaceOption).name} (Complimentary — Code ${TENT_OR_TREAT_PROMO_CODE})`
-              : "Business tent / sponsorship interest"
-            : "General attendance";
+      eventId === "cardinal-christmas"
+        ? "Cardinal Christmas Trail Location & Storefront Display"
+        : path === "member"
+          ? "Member (complimentary)"
+          : path === "guest"
+            ? isComplimentaryOktoberfestGuest
+              ? `Guest (Complimentary — Coupon ${OKTOBERFEST_PROMO_CODE})`
+              : isComplimentaryChristmasGuest
+                ? `Guest (Complimentary — Coupon ${CHRISTMAS_NETWORKING_PROMO_CODE})`
+                : "Guest ($20)"
+            : path === "sponsor"
+              ? isComplimentaryTentStandard
+                ? `${getTentSpaceOption(spaceOption).name} (Complimentary — Code ${TENT_OR_TREAT_PROMO_CODE})`
+                : "Business tent / sponsorship interest"
+              : "General attendance";
 
     // Prevent duplicate registrations for free/complimentary events
     const existing = await findExistingEventRegistration(eventId, email);
     if (existing) {
       return NextResponse.json(
         {
-          error: `This email (${email}) is already registered for ${event.title}! If you need to make changes to your party or guests, please contact us at info@communitycommercemelissa.org.`,
+          error: `This email (${email}) is already registered for ${event.title}! If you need to update your display details or scavenger hunt question, please contact us at info@communitycommercemelissa.org.`,
           alreadyRegistered: true,
         },
         { status: 409 }
@@ -204,6 +257,7 @@ export async function POST(request: Request) {
         additionalGuests,
         notes,
         pathLabel,
+        ...(cardinalChristmas ? { cardinalChristmas } : {}),
         ...(spaceOption ? { spaceOption, spaceName: getTentSpaceOption(spaceOption).name } : {}),
         ...(isComplimentaryOktoberfestGuest ? { promoCode: OKTOBERFEST_PROMO_CODE } : {}),
         ...(isComplimentaryChristmasGuest ? { promoCode: CHRISTMAS_NETWORKING_PROMO_CODE } : {}),
@@ -223,6 +277,7 @@ export async function POST(request: Request) {
       additionalGuests,
       notes,
       confirmation,
+      cardinalChristmas,
     });
 
     return NextResponse.json({

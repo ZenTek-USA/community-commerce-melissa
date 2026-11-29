@@ -38,11 +38,16 @@ import {
   siteEventsAsItems,
   validateEventRegistrationInput,
 } from "./site-events.ts";
+import {
+  CARDINAL_CHRISTMAS_INFO_HREF,
+  CARDINAL_PROGRAM_COMMITMENTS,
+  formatCardinalChristmasEmailDetails,
+} from "./cardinal-christmas.ts";
 
 describe("site events catalog", () => {
-  it("lists Lunch & Learn, Oktoberfest, Pack with Purpose, Christmas Networking Night, and Christmas Toy Drive, and excludes cancelled Tent or Treat", () => {
+  it("lists Lunch & Learn, Oktoberfest, Pack with Purpose, Christmas Networking Night, Melissa Cardinal Christmas, and Christmas Toy Drive, and excludes cancelled Tent or Treat", () => {
     const items = siteEventsAsItems();
-    assert.equal(items.length, 5);
+    assert.equal(items.length, 6);
     assert.equal(getSiteEvent("tent-or-treat"), null);
     assert.equal(items.find((item) => item.id === "evt-tent-or-treat"), undefined);
     assert.equal(getSiteEvent("pack-with-purpose")?.title, "Pack with Purpose: A Give-Back Lunch & Learn");
@@ -53,6 +58,14 @@ describe("site events catalog", () => {
     assert.equal(getSiteEvent("christmas-networking-night")?.id, "christmas-networking");
     assert.equal(getSiteEvent("christmas-networking")?.image, "/events/christmas-networking-event.jpg");
     assert.equal(getSiteEvent("christmas-networking")?.href, "/events/christmas-networking");
+    assert.equal(getSiteEvent("cardinal-christmas")?.title, "Melissa Cardinal Christmas");
+    assert.equal(getSiteEvent("melissa-cardinal-christmas")?.id, "cardinal-christmas");
+    assert.equal(getSiteEvent("cardinal-christmas-trail")?.id, "cardinal-christmas");
+    assert.equal(getSiteEvent("cardinal-christmas")?.image, "/events/melissa-cardinal-christmas.png");
+    assert.equal(getSiteEvent("cardinal-christmas")?.href, "/events/cardinal-christmas");
+    assert.equal(getSiteEvent("cardinal-christmas")?.moreInfoHref, CARDINAL_CHRISTMAS_INFO_HREF);
+    assert.equal(getSiteEvent("cardinal-christmas")?.endDate, "2026-12-31");
+    assert.equal(isEventRegistrationRequired("cardinal-christmas"), true);
     assert.equal(getSiteEvent("christmas-toy-drive")?.title, "Christmas Toy Drive & Community Event");
     assert.equal(getSiteEvent("toy-drive")?.id, "christmas-toy-drive");
     assert.equal(getSiteEvent("toys-for-tots")?.id, "christmas-toy-drive");
@@ -70,6 +83,10 @@ describe("site events catalog", () => {
     assert.equal(getSiteEvent("lunch-and-learn")?.href, "/events/lunch-and-learn");
     assert.equal(items.find((item) => item.id === "evt-oktoberfest")?.registerHref, "/events/oktoberfest");
     assert.equal(items.find((item) => item.id === "evt-christmas-networking")?.registerHref, "/events/christmas-networking");
+    const cardinalItem = items.find((item) => item.id === "evt-cardinal-christmas");
+    assert.equal(cardinalItem?.registerHref, "/events/cardinal-christmas");
+    assert.equal(cardinalItem?.moreInfoHref, "/events/cardinal-christmas/info");
+    assert.equal(cardinalItem?.endDate, "2026-12-31");
     const toyDriveItem = items.find((item) => item.id === "evt-christmas-toy-drive");
     assert.equal(toyDriveItem?.registerHref, "/events/christmas-toy-drive");
     assert.equal(toyDriveItem?.registrationRequired, false);
@@ -434,27 +451,36 @@ describe("site events catalog", () => {
 
   it("filters out past events and returns at most the next 3 upcoming events chronologically", () => {
     const items = siteEventsAsItems();
-    // On Oct 20, 2026, Oct 12 Lunch & Learn is past; the next 3 are Oct 26 Oktoberfest, Nov 16 Pack with Purpose, and Nov 30 Christmas Networking Night
+    // On Oct 20, 2026, Oct 12 Lunch & Learn is past; the next 3 are Oct 26 Oktoberfest, Nov 16 Pack with Purpose, and Nov 27 Cardinal Christmas
     const oct20 = new Date("2026-10-20T12:00:00-05:00");
     const nextOnOct20 = getNextUpcomingEvents(items, 3, oct20);
     assert.deepEqual(
       nextOnOct20.map((e) => e.id),
-      ["evt-oktoberfest", "evt-pack-with-purpose", "evt-christmas-networking"],
+      ["evt-oktoberfest", "evt-pack-with-purpose", "evt-cardinal-christmas"],
     );
 
-    // After Oct 26 passes (e.g. Oct 28), the next 3 are Nov 16 Pack with Purpose, Nov 30 Christmas Networking Night, and Dec 18 Christmas Toy Drive
+    // After Oct 26 passes (e.g. Oct 28), the next 3 are Nov 16 Pack with Purpose, Nov 27 Cardinal Christmas, and Nov 30 Christmas Networking Night
     const oct28 = new Date("2026-10-28T12:00:00-05:00");
     assert.deepEqual(
       getNextUpcomingEvents(items, 3, oct28).map((e) => e.id),
-      ["evt-pack-with-purpose", "evt-christmas-networking", "evt-christmas-toy-drive"],
+      ["evt-pack-with-purpose", "evt-cardinal-christmas", "evt-christmas-networking"],
     );
 
-    // After Nov 16 passes (e.g. Nov 19), only Nov 30 Christmas Networking Night and Dec 18 Christmas Toy Drive remain, leaving the 3rd slot empty
-    const nov19 = new Date("2026-11-19T12:00:00-06:00");
+    // On Nov 29, 2026 (during Cardinal Christmas), Cardinal Christmas stays upcoming via endDate 2026-12-31 alongside Nov 30 Christmas Networking Night and Dec 18 Christmas Toy Drive
+    const nov29 = new Date("2026-11-29T12:00:00-06:00");
     assert.deepEqual(
-      getNextUpcomingEvents(items, 3, nov19).map((e) => e.id),
-      ["evt-christmas-networking", "evt-christmas-toy-drive"],
+      getNextUpcomingEvents(items, 3, nov29).map((e) => e.id),
+      ["evt-cardinal-christmas", "evt-christmas-networking", "evt-christmas-toy-drive"],
     );
+
+    // On Dec 25, 2026, Cardinal Christmas is still upcoming until Dec 31, 2026, then moves to past on Jan 1, 2027
+    const dec25 = new Date("2026-12-25T12:00:00-06:00");
+    assert.deepEqual(
+      getNextUpcomingEvents(items, 3, dec25).map((e) => e.id),
+      ["evt-cardinal-christmas"],
+    );
+    const jan01 = new Date("2027-01-01T12:00:00-06:00");
+    assert.deepEqual(getNextUpcomingEvents(items, 3, jan01), []);
 
     // When additional upcoming events exist, only the next 3 in chronological order are returned
     const withMore = [
@@ -467,11 +493,105 @@ describe("site events catalog", () => {
       nextThree.map((e) => e.id),
       ["evt-oktoberfest", "evt-nov-early", "evt-pack-with-purpose"],
     );
-    assert.equal(getUpcomingEvents(withMore, oct20).length, 6);
+    assert.equal(getUpcomingEvents(withMore, oct20).length, 7);
     assert.equal(resolveSiteEventForItem(nextOnOct20[0])?.id, "oktoberfest");
     assert.equal(resolveSiteEventForItem(nextOnOct20[1])?.id, "pack-with-purpose");
-    assert.equal(resolveSiteEventForItem(nextOnOct20[2])?.id, "christmas-networking");
+    assert.equal(resolveSiteEventForItem(nextOnOct20[2])?.id, "cardinal-christmas");
     assert.equal(formatEventDateLabel("2026-10-26"), "Monday, October 26, 2026");
     assert.equal(formatEventDateLabel("2026-12-18"), "Friday, December 18, 2026");
+  });
+
+  it("validates the full Melissa Cardinal Christmas long registration form and formats email/CSV details", () => {
+    assert.deepEqual(allowedPathsForEvent("cardinal-christmas"), ["participant", "attendee"]);
+    assert.equal(isPaidEventPath("cardinal-christmas", "participant"), false);
+
+    // Rejects when required program commitments are incomplete
+    const incomplete = validateEventRegistrationInput({
+      eventId: "cardinal-christmas",
+      path: "participant",
+      cardinalChristmas: {
+        organizationName: "Melissa Mercantile",
+        contactPerson: "Sarah Jenkins",
+        displayAddress: "1200 Central St, Melissa, TX 75454",
+        phone: "(972) 555-0144",
+        email: "sarah@melissamercantile.com",
+        participantTypes: ["Retail Business"],
+        displayTypes: ["Storefront Window Display"],
+        programCommitments: [CARDINAL_PROGRAM_COMMITMENTS[0]],
+        authorizedName: "Sarah Jenkins",
+        signature: "Sarah Jenkins",
+        signatureDate: "2026-11-29",
+      },
+    });
+    assert.equal(incomplete.ok, false);
+    if (!incomplete.ok) {
+      assert.match(incomplete.error, /8 Program Commitment/i);
+    }
+
+    // Accepts complete Cardinal Christmas submission
+    const valid = validateEventRegistrationInput({
+      eventId: "cardinal-christmas",
+      path: "participant",
+      cardinalChristmas: {
+        organizationName: "Melissa Mercantile",
+        contactPerson: "Sarah Jenkins",
+        displayAddress: "1200 Central St, Melissa, TX 75454",
+        phone: "(972) 555-0144",
+        email: "Sarah@MelissaMercantile.com",
+        websiteOrSocial: "@melissamercantile",
+        participantTypes: ["Retail Business"],
+        cardinalName: "Charlie Cardinal",
+        cardinalTheme: "Hometown Candy Shoppe",
+        cardinalDescription: "Charlie is perched beside vintage peppermint jars.",
+        displayTypes: ["Storefront Window Display", "Christmas Light Display"],
+        cardinalAttributes: ["Easy to spot", "Incorporated into our business theme"],
+        scavengerQuestion: "What is Charlie Cardinal holding?",
+        scavengerAnswer: "Candy Cane",
+        storeHours: {
+          monday: "10am - 6pm",
+          tuesday: "10am - 6pm",
+          wednesday: "10am - 6pm",
+          thursday: "10am - 6pm",
+          friday: "10am - 8pm",
+          saturday: "10am - 8pm",
+          sunday: "Closed",
+        },
+        viewableAfterHours: true,
+        competitionCategories: [
+          "Cardinal’s Choice Award – Best Overall Display",
+          "Best Business Theme – Best Integration of Business/Product",
+        ],
+        programCommitments: [...CARDINAL_PROGRAM_COMMITMENTS],
+        optionalParticipation: ["Being a Presenting Sponsor - $2,500", "Hosting a special Cardinal Christmas activity"],
+        prizeOrSponsorshipDonation: "$50 gift basket",
+        authorizedName: "Sarah Jenkins",
+        signature: "Sarah Jenkins",
+        signatureDate: "2026-11-29",
+      },
+    });
+    assert.equal(valid.ok, true);
+    if (valid.ok) {
+      assert.equal(valid.value.eventId, "cardinal-christmas");
+      assert.equal(valid.value.name, "Sarah Jenkins");
+      assert.equal(valid.value.company, "Melissa Mercantile");
+      assert.equal(valid.value.email, "sarah@melissamercantile.com");
+      assert.equal(valid.value.cardinalChristmas?.cardinalName, "Charlie Cardinal");
+      assert.match(valid.value.notes, /Charlie Cardinal/);
+      assert.match(valid.value.notes, /Candy Cane/);
+      assert.match(
+        eventRegistrationFormType(
+          "cardinal-christmas",
+          "participant",
+          undefined,
+          undefined,
+          valid.value.cardinalChristmas,
+        ),
+        /Presenting Sponsor Interest/,
+      );
+      const emailDetails = formatCardinalChristmasEmailDetails(valid.value.cardinalChristmas!);
+      assert.equal(emailDetails["Name of Your Cardinal"], "Charlie Cardinal");
+      assert.equal(emailDetails["Scavenger Hunt Answer"], "Candy Cane");
+      assert.equal(emailDetails["Viewable Outside After Hours"], "Yes");
+    }
   });
 });

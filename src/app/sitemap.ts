@@ -15,6 +15,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/events/lunch-and-learn",
     "/events/pack-with-purpose",
     "/events/christmas-networking",
+    "/events/cardinal-christmas",
+    "/events/cardinal-christmas/info",
     "/events/christmas-toy-drive",
     "/give-donate",
     "/donate",

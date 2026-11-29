@@ -19,6 +19,7 @@ import {
   CheckCircle2, 
   Download, 
   ExternalLink,
+  Info,
   Tag,
   ZoomIn,
   History,
@@ -160,7 +161,9 @@ export default function EventsPage() {
                       <img
                         src={evt.image}
                         alt={evt.title}
-                        className="w-full h-full object-cover group-hover/img:scale-110 transition duration-500"
+                        className={`w-full h-full object-cover ${
+                          evt.id === "evt-cardinal-christmas" ? "object-top" : ""
+                        } group-hover/img:scale-110 transition duration-500`}
                       />
                       <div className="absolute inset-0 bg-black/30 group-hover/img:bg-black/10 transition-colors flex items-center justify-center">
                         <div className="opacity-0 group-hover/img:opacity-100 transition-opacity bg-black/60 text-white p-2 rounded-full backdrop-blur-sm border border-white/20">
@@ -220,7 +223,7 @@ export default function EventsPage() {
 
                       {/* Actions */}
                       <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                           <a
                             href={`https://maps.google.com/?q=${encodeURIComponent(evt.address ? `${evt.location}, ${evt.address}` : evt.location)}`}
                             target="_blank"
@@ -230,6 +233,15 @@ export default function EventsPage() {
                             <MapPin className="w-3.5 h-3.5 text-red-600" />
                             Directions
                           </a>
+                          {evt.moreInfoHref && (
+                            <Link
+                              href={evt.moreInfoHref}
+                              className="text-red-700 hover:text-red-800 text-xs font-bold flex items-center gap-1 transition underline underline-offset-2"
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                              More Information
+                            </Link>
+                          )}
                           {evt.registrationRequired === false && evt.registerHref && (
                             <Link
                               href={evt.registerHref}
@@ -246,12 +258,16 @@ export default function EventsPage() {
                             <span>Registration Not Required</span>
                           </span>
                         ) : evt.registerHref ? (
-                          <a
+                          <Link
                             href={evt.registerHref}
                             className="btn-red px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider shadow-md hover:scale-[1.02] transition inline-flex items-center gap-1.5 text-center shrink-0"
                           >
-                            <span>REGISTER / RSVP NOW</span>
-                          </a>
+                            <span>
+                              {evt.id === "evt-cardinal-christmas"
+                                ? "REGISTER YOUR DISPLAY"
+                                : "REGISTER / RSVP NOW"}
+                            </span>
+                          </Link>
                         ) : evt.registerUrl ? (
                           <a
                             href={evt.registerUrl}

@@ -105,14 +105,34 @@ export function tentSpaceOriginalPriceLabel(spaceOption?: TentSpaceOptionId): st
   return getTentSpaceOption(spaceOption).originalPriceLabel;
 }
 
+import {
+  CARDINAL_CHRISTMAS_INFO_HREF,
+  formatCardinalChristmasNotesSummary,
+  validateCardinalChristmasForm,
+  type CardinalChristmasFormDetails,
+} from "./cardinal-christmas";
+
+export {
+  CARDINAL_CHRISTMAS_INFO_HREF,
+  CARDINAL_CHRISTMAS_PRINTABLE_FORM_DOCX_HREF,
+  CARDINAL_CHRISTMAS_PROGRAM_DOCX_HREF,
+  type CardinalChristmasFormDetails,
+} from "./cardinal-christmas";
+
 export type SiteEventId =
   | "oktoberfest"
   | "tent-or-treat"
   | "lunch-and-learn"
   | "pack-with-purpose"
   | "christmas-networking"
-  | "christmas-toy-drive";
-export type EventRegistrationPath = "member" | "guest" | "attendee" | "sponsor";
+  | "christmas-toy-drive"
+  | "cardinal-christmas";
+export type EventRegistrationPath =
+  | "member"
+  | "guest"
+  | "attendee"
+  | "sponsor"
+  | "participant";
 export type EventSignupKind = "attendance" | "business_interest";
 export type EventMembershipStatus = "member" | "non_member";
 export type EventPricing = "free" | "paid";
@@ -124,6 +144,7 @@ export type SiteEvent = {
   title: string;
   kicker: string;
   date: string;
+  endDate?: string;
   dateLabel: string;
   month: string;
   day: string;
@@ -136,6 +157,7 @@ export type SiteEvent = {
   businessImage?: string;
   isFeatured: boolean;
   registrationRequired?: boolean;
+  moreInfoHref?: string;
   href: string;
 };
 
@@ -165,6 +187,10 @@ export function resolveChristmasNetworkingImage(): string {
 
 export function resolveChristmasToyDriveImage(): string {
   return "/events/christmas-toy-drive.jpg";
+}
+
+export function resolveCardinalChristmasImage(): string {
+  return "/events/melissa-cardinal-christmas.png";
 }
 
 export const SITE_EVENTS: SiteEvent[] = [
@@ -244,6 +270,27 @@ export const SITE_EVENTS: SiteEvent[] = [
     href: "/events/christmas-networking",
   },
   {
+    id: "cardinal-christmas",
+    slug: "cardinal-christmas",
+    title: "Melissa Cardinal Christmas",
+    kicker: "Cardinal Christmas Trail & Storefront Competition",
+    date: "2026-11-27",
+    endDate: "2026-12-31",
+    dateLabel: "Thanksgiving Weekend – December 31, 2026",
+    month: "THRU DEC",
+    day: "31",
+    time: "Storefront Hours & After-Hours Viewing",
+    location: "Melissa Businesses, Schools & Nonprofits",
+    address: "Official Cardinal Christmas Trail · Melissa, TX 75454",
+    category: "Community Events",
+    description:
+      "Calling all Melissa businesses, schools, nonprofits, churches, and community organizations! Showcase a festive storefront or window display featuring the Cardinal, join the official Melissa Cardinal Christmas Trail Map & Scavenger Hunt Passport, and compete for awards including The Golden Cardinal Grand Champion.",
+    image: resolveCardinalChristmasImage(),
+    isFeatured: true,
+    moreInfoHref: CARDINAL_CHRISTMAS_INFO_HREF,
+    href: "/events/cardinal-christmas",
+  },
+  {
     id: "christmas-toy-drive",
     slug: "christmas-toy-drive",
     title: "Christmas Toy Drive & Community Event",
@@ -303,6 +350,13 @@ export function getSiteEvent(slug: string | undefined | null): SiteEvent | null 
     normalized === "christmas-toy-drive-and-community-event"
   ) {
     return SITE_EVENTS.find((event) => event.slug === "christmas-toy-drive") || null;
+  }
+  if (
+    normalized === "melissa-cardinal-christmas" ||
+    normalized === "cardinal-christmas-trail" ||
+    normalized === "cardinal-christmas-event"
+  ) {
+    return SITE_EVENTS.find((event) => event.slug === "cardinal-christmas") || null;
   }
   return SITE_EVENTS.find((event) => event.slug === normalized) || null;
 }
@@ -385,6 +439,7 @@ export function siteEventsAsItems() {
     id: `evt-${event.id}`,
     title: event.title,
     date: event.date,
+    endDate: event.endDate,
     month: event.month,
     day: event.day,
     time: event.time,
@@ -395,12 +450,14 @@ export function siteEventsAsItems() {
     image: event.image,
     isFeatured: event.isFeatured,
     registrationRequired: event.registrationRequired !== false,
+    moreInfoHref: event.moreInfoHref,
     registerHref: event.href,
   }));
 }
 
 export function allowedPathsForEvent(eventId: SiteEventId): EventRegistrationPath[] {
   if (eventId === "christmas-toy-drive") return [];
+  if (eventId === "cardinal-christmas") return ["participant", "attendee"];
   if (eventId === "oktoberfest" || eventId === "christmas-networking") return ["member", "guest"];
   if (eventId === "tent-or-treat") return ["attendee", "sponsor"];
   return ["attendee"];
@@ -468,7 +525,7 @@ export type EventPartyGuest = {
 };
 
 export function maxPartySize(eventId: SiteEventId, path: EventRegistrationPath): number {
-  if (path === "sponsor") return 1;
+  if (path === "sponsor" || eventId === "cardinal-christmas") return 1;
   if ((eventId === "oktoberfest" || eventId === "christmas-networking") && path === "member") return 2;
   return 4;
 }
@@ -591,6 +648,7 @@ export function validateEventRegistrationInput(input: unknown): {
     additionalGuests: EventPartyGuest[];
     notes: string;
     spaceOption?: TentSpaceOptionId;
+    cardinalChristmas?: CardinalChristmasFormDetails;
   };
 } | { ok: false; error: string } {
   const body = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
@@ -598,6 +656,31 @@ export function validateEventRegistrationInput(input: unknown): {
   if (!event) return { ok: false, error: "Choose a current Community Commerce event." };
   if (!isEventRegistrationRequired(event)) {
     return { ok: false, error: "Registration is not required for this event." };
+  }
+
+  if (event.id === "cardinal-christmas") {
+    const rawPath = String(body.path || "participant").trim() as EventRegistrationPath;
+    if (!allowedPathsForEvent(event.id).includes(rawPath)) {
+      return { ok: false, error: "That registration option is not available for this event." };
+    }
+    const ccParsed = validateCardinalChristmasForm(body);
+    if (!ccParsed.ok) return ccParsed;
+    const cc = ccParsed.value;
+    return {
+      ok: true,
+      value: {
+        eventId: event.id,
+        path: rawPath,
+        name: cc.contactPerson,
+        email: cc.email,
+        phone: cc.phone,
+        company: cc.organizationName,
+        guests: "1",
+        additionalGuests: [],
+        notes: formatCardinalChristmasNotesSummary(cc),
+        cardinalChristmas: cc,
+      },
+    };
   }
 
   const path = String(body.path || "").trim() as EventRegistrationPath;
@@ -664,7 +747,16 @@ export function eventRegistrationFormType(
   path: EventRegistrationPath,
   promoCode?: unknown,
   spaceOption?: unknown,
+  cardinalChristmas?: CardinalChristmasFormDetails,
 ): string {
+  if (eventId === "cardinal-christmas") {
+    const wantsPresentingSponsor = cardinalChristmas?.optionalParticipation?.some((item) =>
+      item.toLowerCase().includes("presenting sponsor"),
+    );
+    return wantsPresentingSponsor
+      ? "Melissa Cardinal Christmas Registration (Trail Location + Presenting Sponsor Interest)"
+      : "Melissa Cardinal Christmas Registration";
+  }
   if (eventId === "oktoberfest") {
     if (path === "member") return "Oktoberfest Registration (Member)";
     if (oktoberfestPromoCodeMatches(promoCode)) {
@@ -698,6 +790,9 @@ export function eventRegistrationFormType(
 }
 
 export function eventConfirmationCopy(eventId: SiteEventId, path: EventRegistrationPath): string {
+  if (eventId === "cardinal-christmas") {
+    return "Welcome to the Melissa Cardinal Christmas Trail! Your display registration has been received. Displays run from Thanksgiving Weekend through December 31, 2026 — Shop Local, Find the Cardinals, Celebrate Melissa!";
+  }
   if (eventId === "oktoberfest") {
     return path === "member"
       ? "You're registered — member admission is complimentary."
@@ -736,6 +831,7 @@ export type EventRegistrationRecord = {
   guests: string;
   additionalGuests: EventPartyGuest[];
   notes: string;
+  cardinalChristmas?: CardinalChristmasFormDetails;
   membershipStatus: EventMembershipStatus;
   pricing: EventPricing;
   amountCents: number;

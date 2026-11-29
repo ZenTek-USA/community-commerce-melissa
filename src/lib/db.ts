@@ -24,6 +24,7 @@ import { normalizeMemberEmail } from "@/lib/member-portal-auth";
 import {
   eventSignupKind,
   getSiteEvent,
+  type CardinalChristmasFormDetails,
   type EventMembershipStatus,
   type EventPartyGuest,
   type EventPaymentStatus,
@@ -732,6 +733,10 @@ function mapEventRegistrationRow(row: {
       ? (details.additionalGuests as EventPartyGuest[])
       : [],
     notes: row.notes || String(details.notes || ""),
+    cardinalChristmas:
+      details.cardinalChristmas && typeof details.cardinalChristmas === "object"
+        ? (details.cardinalChristmas as CardinalChristmasFormDetails)
+        : undefined,
     membershipStatus: (row.membership_status || "non_member") as EventMembershipStatus,
     pricing: (row.pricing || "free") as EventPricing,
     amountCents: Number(row.amount_cents || 0),

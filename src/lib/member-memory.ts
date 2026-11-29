@@ -4,6 +4,7 @@ import { normalizeMemberEmail } from "@/lib/member-portal-auth";
 import {
   eventSignupKind,
   getSiteEvent,
+  type CardinalChristmasFormDetails,
   type EventMembershipStatus,
   type EventPartyGuest,
   type EventPaymentStatus,
@@ -207,6 +208,10 @@ export function saveMemoryEventRegistration(input: {
       ? (details.additionalGuests as EventPartyGuest[])
       : [],
     notes: input.notes || String(details.notes || ""),
+    cardinalChristmas:
+      details.cardinalChristmas && typeof details.cardinalChristmas === "object"
+        ? (details.cardinalChristmas as CardinalChristmasFormDetails)
+        : undefined,
     membershipStatus: input.membershipStatus || "non_member",
     pricing: input.pricing || "free",
     amountCents: input.amountCents || 0,

@@ -17,6 +17,7 @@ export interface EventItem {
   registerUrl?: string;
   registerHref?: string;
   registrationRequired?: boolean;
+  moreInfoHref?: string;
   endDate?: string;
 }
 

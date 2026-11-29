@@ -13,10 +13,13 @@ import {
   CheckCircle2,
   Loader2,
   ExternalLink,
+  Info,
   Sparkles,
 } from "lucide-react";
 import TermsAgreement from "@/components/TermsAgreement";
+import CardinalChristmasRegistrationForm from "@/components/CardinalChristmasRegistrationForm";
 import {
+  CARDINAL_CHRISTMAS_INFO_HREF,
   DEFAULT_TENT_SPACE_OPTION,
   OKTOBERFEST_PRICE_LABEL,
   TENT_SPACE_OPTIONS,
@@ -109,7 +112,9 @@ export default function EventRegistrationModal({
     if (!event) return;
 
     let path: EventRegistrationPath = "attendee";
-    if (event.id === "oktoberfest" || event.id === "christmas-networking") {
+    if (event.id === "cardinal-christmas") {
+      path = "participant";
+    } else if (event.id === "oktoberfest" || event.id === "christmas-networking") {
       path = initialPath || (portal.status === "ok" ? "member" : "guest");
     } else if (event.id === "tent-or-treat") {
       path = initialPath === "sponsor" ? "sponsor" : "attendee";
@@ -297,12 +302,17 @@ export default function EventRegistrationModal({
     }
   };
 
+  const isCardinalChristmas = event.id === "cardinal-christmas";
   const sizes = partySizeOptions(event.id, activePath);
   const showGuestParty = activePath !== "sponsor";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-[#0B0E14] border border-white/15 rounded-2xl w-full max-w-xl text-white shadow-2xl relative max-h-[92vh] flex flex-col overflow-hidden">
+      <div
+        className={`bg-[#0B0E14] border border-white/15 rounded-2xl w-full ${
+          isCardinalChristmas ? "max-w-3xl" : "max-w-xl"
+        } text-white shadow-2xl relative max-h-[92vh] flex flex-col overflow-hidden`}
+      >
         
         {/* Header Strip */}
         <div className="p-5 sm:p-6 border-b border-white/10 bg-[#111620] relative shrink-0">
@@ -315,7 +325,7 @@ export default function EventRegistrationModal({
           </button>
 
           <div className="pr-8 space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-700/20 text-red-300 border border-red-500/30">
                 <Sparkles className="w-3 h-3 text-red-400" />
                 {event.kicker}
@@ -336,13 +346,39 @@ export default function EventRegistrationModal({
                 <MapPin className="w-3.5 h-3.5 text-red-400" />
                 {event.location}
               </span>
+              {isCardinalChristmas && (
+                <>
+                  <Link
+                    href={CARDINAL_CHRISTMAS_INFO_HREF}
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 font-bold underline underline-offset-2"
+                  >
+                    <Info className="w-3.5 h-3.5" />
+                    More Information
+                  </Link>
+                  <Link
+                    href={event.href}
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1 text-slate-300 hover:text-white font-semibold underline underline-offset-2"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    Open Full Page Form
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         {/* Modal Body / Scrollable Content */}
         <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-5">
-          {event.registrationRequired === false ? (
+          {isCardinalChristmas ? (
+            <CardinalChristmasRegistrationForm
+              key={portal.member?.email || "cardinal-modal"}
+              variant="dark"
+              memberDefaults={portal.member}
+            />
+          ) : event.registrationRequired === false ? (
             <div className="text-center py-4 sm:py-6 space-y-5">
               <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-8 h-8" />

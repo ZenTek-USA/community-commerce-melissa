@@ -1390,8 +1390,107 @@ export default function AdminPage() {
               </div>
             </div>
 
+            {/* Cardinal Christmas Structured Form Details */}
+            {activeModalRecord.cardinalChristmas && (
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Cardinal Christmas Trail Registration Details
+                </h4>
+                <div className="bg-[#0B0E14] p-4 rounded-xl border border-white/10 space-y-2.5 text-xs text-slate-300">
+                  <div>
+                    <strong className="text-white">Display Address:</strong>{" "}
+                    {activeModalRecord.cardinalChristmas.displayAddress}
+                  </div>
+                  <div>
+                    <strong className="text-white">Participant Type:</strong>{" "}
+                    {activeModalRecord.cardinalChristmas.participantTypes
+                      .map((t) =>
+                        t === "Other" && activeModalRecord.cardinalChristmas?.participantTypeOther
+                          ? `Other (${activeModalRecord.cardinalChristmas.participantTypeOther})`
+                          : t,
+                      )
+                      .join(", ")}
+                  </div>
+                  {activeModalRecord.cardinalChristmas.websiteOrSocial && (
+                    <div>
+                      <strong className="text-white">Website / Social:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.websiteOrSocial}
+                    </div>
+                  )}
+                  {(activeModalRecord.cardinalChristmas.cardinalName ||
+                    activeModalRecord.cardinalChristmas.cardinalTheme) && (
+                    <div>
+                      <strong className="text-white">Cardinal Name &amp; Theme:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.cardinalName || "TBD"}
+                      {activeModalRecord.cardinalChristmas.cardinalTheme
+                        ? ` — ${activeModalRecord.cardinalChristmas.cardinalTheme}`
+                        : ""}
+                    </div>
+                  )}
+                  {activeModalRecord.cardinalChristmas.cardinalDescription && (
+                    <div>
+                      <strong className="text-white">About Cardinal / Display:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.cardinalDescription}
+                    </div>
+                  )}
+                  <div>
+                    <strong className="text-white">Display Type:</strong>{" "}
+                    {activeModalRecord.cardinalChristmas.displayTypes
+                      .map((t) =>
+                        t === "Other" && activeModalRecord.cardinalChristmas?.displayTypeOther
+                          ? `Other (${activeModalRecord.cardinalChristmas.displayTypeOther})`
+                          : t,
+                      )
+                      .join(", ")}
+                  </div>
+                  {activeModalRecord.cardinalChristmas.cardinalAttributes.length > 0 && (
+                    <div>
+                      <strong className="text-white">Cardinal Characteristics:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.cardinalAttributes.join(", ")}
+                    </div>
+                  )}
+                  {(activeModalRecord.cardinalChristmas.scavengerQuestion ||
+                    activeModalRecord.cardinalChristmas.scavengerAnswer) && (
+                    <div className="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-1">
+                      <div>
+                        <strong className="text-red-300">Scavenger Question:</strong>{" "}
+                        {activeModalRecord.cardinalChristmas.scavengerQuestion || "TBD"}
+                      </div>
+                      <div>
+                        <strong className="text-emerald-300">Correct Answer:</strong>{" "}
+                        {activeModalRecord.cardinalChristmas.scavengerAnswer || "TBD"}
+                      </div>
+                    </div>
+                  )}
+                  {activeModalRecord.cardinalChristmas.competitionCategories.length > 0 && (
+                    <div>
+                      <strong className="text-white">Competition Categories:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.competitionCategories.join("; ")}
+                    </div>
+                  )}
+                  {activeModalRecord.cardinalChristmas.optionalParticipation.length > 0 && (
+                    <div>
+                      <strong className="text-amber-300">Optional Participation:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.optionalParticipation.join("; ")}
+                    </div>
+                  )}
+                  {activeModalRecord.cardinalChristmas.prizeOrSponsorshipDonation && (
+                    <div>
+                      <strong className="text-white">Prize / Sponsorship Donation:</strong>{" "}
+                      {activeModalRecord.cardinalChristmas.prizeOrSponsorshipDonation}
+                    </div>
+                  )}
+                  <div className="pt-2 border-t border-white/10 text-[11px] text-slate-400">
+                    Authorized by <strong className="text-slate-200">{activeModalRecord.cardinalChristmas.authorizedName}</strong> · Signed{" "}
+                    <em>{activeModalRecord.cardinalChristmas.signature}</em> on{" "}
+                    {activeModalRecord.cardinalChristmas.signatureDate}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Notes */}
-            {activeModalRecord.notes && (
+            {activeModalRecord.notes && !activeModalRecord.cardinalChristmas && (
               <div className="space-y-1.5">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   Notes & Special Requests
