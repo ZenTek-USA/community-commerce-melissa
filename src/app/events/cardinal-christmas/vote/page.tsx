@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { MapPin, Sparkles, ZoomIn } from "lucide-react";
+import { FileText, MapPin, Sparkles, ZoomIn } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LaunchBanner from "@/components/LaunchBanner";
@@ -11,6 +11,7 @@ import PageTitle from "@/components/PageTitle";
 import CardinalChristmasVoteForm from "@/components/CardinalChristmasVoteForm";
 import {
   CARDINAL_CHRISTMAS_CLUE_SHEET_HREF,
+  CARDINAL_CHRISTMAS_PRINTABLE_PDF_HREF,
   CARDINAL_CHRISTMAS_ROUTE_MAP_HREF,
 } from "@/lib/cardinal-christmas-vote";
 
@@ -55,6 +56,17 @@ export default function CardinalChristmasVotePage() {
                 Use the official route map and clue sheet to revisit each stop before you vote.
               </p>
             </div>
+
+            <a
+              href={CARDINAL_CHRISTMAS_PRINTABLE_PDF_HREF}
+              target="_blank"
+              rel="noopener noreferrer"
+              type="application/pdf"
+              className="btn-red w-full sm:w-auto min-h-12 px-5 py-3 rounded-xl text-sm font-extrabold uppercase tracking-wider shadow-lg inline-flex items-center justify-center gap-2"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Printable PDF</span>
+            </a>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {[
