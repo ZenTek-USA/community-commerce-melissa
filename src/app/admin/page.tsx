@@ -28,6 +28,7 @@ import {
   Shield,
   Sparkles,
   Ticket,
+  Trophy,
   Trash2,
   UserCheck,
   Users,
@@ -512,6 +513,12 @@ export default function AdminPage() {
                 className="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 font-medium transition-colors flex items-center gap-1.5"
               >
                 <Mail className="w-3.5 h-3.5" /> Newsletter
+              </Link>
+              <Link
+                href="/admin/cardinal-christmas-votes"
+                className="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 font-medium transition-colors flex items-center gap-1.5"
+              >
+                <Trophy className="w-3.5 h-3.5" /> Cardinal Votes
               </Link>
             </div>
 

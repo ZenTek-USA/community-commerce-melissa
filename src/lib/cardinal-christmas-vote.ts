@@ -76,6 +76,42 @@ export type CardinalChristmasVoteRecord = CardinalChristmasVoteInput & {
   createdAt: string;
 };
 
+export type CardinalChristmasContestantTally = {
+  contestant: CardinalChristmasVoteContestantName;
+  votes: number;
+};
+
+export type CardinalChristmasVoteTotals = Record<
+  CardinalChristmasVoteCategoryKey,
+  CardinalChristmasContestantTally[]
+>;
+
+export function calculateCardinalChristmasVoteTotals(
+  votes: Array<Pick<CardinalChristmasVoteRecord, CardinalChristmasVoteCategoryKey>>,
+): CardinalChristmasVoteTotals {
+  const totals = {} as CardinalChristmasVoteTotals;
+
+  for (const category of CARDINAL_CHRISTMAS_VOTE_CATEGORIES) {
+    const counts = new Map<CardinalChristmasVoteContestantName, number>(
+      CARDINAL_CHRISTMAS_VOTE_CONTESTANTS.map((contestant) => [contestant.name, 0]),
+    );
+
+    for (const vote of votes) {
+      const choice = vote[category.key];
+      if (counts.has(choice)) {
+        counts.set(choice, (counts.get(choice) || 0) + 1);
+      }
+    }
+
+    totals[category.key] = CARDINAL_CHRISTMAS_VOTE_CONTESTANTS.map((contestant) => ({
+      contestant: contestant.name,
+      votes: counts.get(contestant.name) || 0,
+    }));
+  }
+
+  return totals;
+}
+
 const CONTESTANT_NAMES = new Set<string>(
   CARDINAL_CHRISTMAS_VOTE_CONTESTANTS.map((contestant) => contestant.name),
 );

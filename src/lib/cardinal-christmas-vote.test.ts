@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   CARDINAL_CHRISTMAS_VOTE_CATEGORIES,
   CARDINAL_CHRISTMAS_VOTE_CONTESTANTS,
+  calculateCardinalChristmasVoteTotals,
   normalizeVoteEmail,
   validateCardinalChristmasVote,
 } from "./cardinal-christmas-vote.ts";
@@ -87,5 +88,38 @@ describe("validateCardinalChristmasVote", () => {
       }).ok,
       false,
     );
+  });
+});
+
+describe("calculateCardinalChristmasVoteTotals", () => {
+  it("counts each contestant in every category and keeps zero-vote businesses", () => {
+    const totals = calculateCardinalChristmasVoteTotals([
+      {
+        favoriteDisplay: "HOPE Coffee",
+        christmasHumorAward: "Buffalo Joe's Barber Lounge",
+        bestIncorporationIntoBusiness: "Smallcakes Cupcakery",
+        bestChristmasTheme: "Casa Bella Decor",
+      },
+      {
+        favoriteDisplay: "HOPE Coffee",
+        christmasHumorAward: "HOPE Coffee",
+        bestIncorporationIntoBusiness: "Casa Bella Decor",
+        bestChristmasTheme: "Casa Bella Decor",
+      },
+    ]);
+
+    assert.equal(totals.favoriteDisplay.find((row) => row.contestant === "HOPE Coffee")?.votes, 2);
+    assert.equal(totals.favoriteDisplay.find((row) => row.contestant === "Cardinal Carriers")?.votes, 0);
+    assert.equal(
+      totals.christmasHumorAward.find((row) => row.contestant === "Buffalo Joe's Barber Lounge")?.votes,
+      1,
+    );
+    assert.equal(
+      totals.bestIncorporationIntoBusiness.find((row) => row.contestant === "Smallcakes Cupcakery")
+        ?.votes,
+      1,
+    );
+    assert.equal(totals.bestChristmasTheme.find((row) => row.contestant === "Casa Bella Decor")?.votes, 2);
+    assert.equal(totals.favoriteDisplay.length, CARDINAL_CHRISTMAS_VOTE_CONTESTANTS.length);
   });
 });
