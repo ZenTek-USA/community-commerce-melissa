@@ -1,6 +1,7 @@
 export const CARDINAL_CHRISTMAS_VOTE_HREF = "/events/cardinal-christmas/vote";
 export const CARDINAL_CHRISTMAS_ROUTE_MAP_HREF = "/events/cardinal-christmas-route-map.jpg";
 export const CARDINAL_CHRISTMAS_CLUE_SHEET_HREF = "/events/cardinal-christmas-clue-sheet.jpg";
+export const CARDINAL_CHRISTMAS_PRINTABLE_PDF_HREF = "/events/cardinal-christmas-2026.pdf";
 
 export const CARDINAL_CHRISTMAS_VOTE_CONTESTANTS = [
   {

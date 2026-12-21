@@ -1,8 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CARDINAL_CHRISTMAS_PRINTABLE_PDF_HREF,
   CARDINAL_CHRISTMAS_VOTE_CATEGORIES,
   CARDINAL_CHRISTMAS_VOTE_CONTESTANTS,
+  CARDINAL_CHRISTMAS_VOTE_HREF,
   calculateCardinalChristmasVoteTotals,
   normalizeVoteEmail,
   validateCardinalChristmasVote,
@@ -18,6 +20,13 @@ const validVote = {
   bestIncorporationIntoBusiness: "Smallcakes Cupcakery",
   bestChristmasTheme: "Casa Bella Decor",
 };
+
+describe("printable PDF href", () => {
+  it("points the vote page at the static hunt PDF", () => {
+    assert.equal(CARDINAL_CHRISTMAS_VOTE_HREF, "/events/cardinal-christmas/vote");
+    assert.equal(CARDINAL_CHRISTMAS_PRINTABLE_PDF_HREF, "/events/cardinal-christmas-2026.pdf");
+  });
+});
 
 describe("normalizeVoteEmail", () => {
   it("trims and lowercases so duplicate emails cannot slip through", () => {
