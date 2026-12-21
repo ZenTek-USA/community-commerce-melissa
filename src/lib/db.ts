@@ -10,6 +10,7 @@ import {
   deleteMemoryEventRegistration,
   findMemoryCardinalChristmasVoteByEmail,
   findMemoryEventRegistration,
+  listMemoryCardinalChristmasVotes,
   getMemoryMemberByEmail,
   getMemoryMemberById,
   listMemoryEventRegistrations,
@@ -1101,6 +1102,38 @@ function mapCardinalChristmasVoteRow(row: {
     bestChristmasTheme: row.best_christmas_theme as CardinalChristmasVoteRecord["bestChristmasTheme"],
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
   };
+}
+
+export async function listCardinalChristmasVotes(): Promise<{
+  configured: boolean;
+  votes: CardinalChristmasVoteRecord[];
+}> {
+  const dbPool = getDbPool();
+  if (!dbPool) {
+    if (!allowDevMemoryStore()) {
+      return { configured: false, votes: [] };
+    }
+    return { configured: true, votes: listMemoryCardinalChristmasVotes() };
+  }
+
+  try {
+    await ensureCardinalChristmasVotesTable(dbPool);
+    const res = await dbPool.query(
+      `
+      SELECT id, name, company, email, phone, favorite_display, christmas_humor_award,
+             best_incorporation_into_business, best_christmas_theme, created_at
+      FROM cardinal_christmas_votes
+      ORDER BY created_at DESC, id DESC;
+      `,
+    );
+    return {
+      configured: true,
+      votes: res.rows.map(mapCardinalChristmasVoteRow),
+    };
+  } catch (error) {
+    console.error("Error listing Cardinal Christmas votes:", error);
+    return { configured: true, votes: [] };
+  }
 }
 
 export async function findCardinalChristmasVoteByEmail(

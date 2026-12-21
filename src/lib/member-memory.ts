@@ -259,6 +259,13 @@ export function deleteMemoryEventRegistration(id: number): boolean {
   return false;
 }
 
+export function listMemoryCardinalChristmasVotes(): CardinalChristmasVoteRecord[] {
+  return memoryCardinalChristmasVotes
+    .slice()
+    .reverse()
+    .map((vote) => ({ ...vote }));
+}
+
 export function findMemoryCardinalChristmasVoteByEmail(
   email: string,
 ): CardinalChristmasVoteRecord | null {

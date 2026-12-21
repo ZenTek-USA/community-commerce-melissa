@@ -146,6 +146,7 @@ export default function AdminMembersPage() {
           <div className="flex items-center gap-4 text-xs">
             <Link href="/admin" className="text-slate-300 hover:text-white">Admin Events</Link>
             <Link href="/admin/newsletter" className="text-slate-300 hover:text-white">Newsletter</Link>
+            <Link href="/admin/cardinal-christmas-votes" className="text-slate-300 hover:text-white">Cardinal Votes</Link>
             <Link href="/" className="text-slate-300 hover:text-white">Back to site</Link>
             {unlocked && (
               <button

@@ -164,6 +164,9 @@ export default function NewsletterAdminPage() {
             <Link href="/admin/members" className="text-slate-300 hover:text-white transition">
               Members
             </Link>
+            <Link href="/admin/cardinal-christmas-votes" className="text-slate-300 hover:text-white transition">
+              Cardinal Votes
+            </Link>
             <Link href="/" className="text-slate-300 hover:text-white transition">
               Back to site
             </Link>
