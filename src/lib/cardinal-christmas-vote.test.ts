@@ -1,0 +1,91 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CARDINAL_CHRISTMAS_VOTE_CATEGORIES,
+  CARDINAL_CHRISTMAS_VOTE_CONTESTANTS,
+  normalizeVoteEmail,
+  validateCardinalChristmasVote,
+} from "./cardinal-christmas-vote.ts";
+
+const validVote = {
+  name: "  Jane Voter  ",
+  company: "  Melissa Shop  ",
+  email: "  Jane@Example.COM  ",
+  phone: "  (972) 555-0100  ",
+  favoriteDisplay: "HOPE Coffee",
+  christmasHumorAward: "Buffalo Joe's Barber Lounge",
+  bestIncorporationIntoBusiness: "Smallcakes Cupcakery",
+  bestChristmasTheme: "Casa Bella Decor",
+};
+
+describe("normalizeVoteEmail", () => {
+  it("trims and lowercases so duplicate emails cannot slip through", () => {
+    assert.equal(normalizeVoteEmail("  Jane@Example.COM  "), "jane@example.com");
+  });
+});
+
+describe("validateCardinalChristmasVote", () => {
+  it("lists the seven hunt contestants in map order", () => {
+    assert.deepEqual(
+      CARDINAL_CHRISTMAS_VOTE_CONTESTANTS.map((contestant) => contestant.name),
+      [
+        "Cardinal Carriers",
+        "Ash & Sage Sauna Spa",
+        "HOPE Coffee",
+        "Smallcakes Cupcakery",
+        "Buffalo Joe's Barber Lounge",
+        "Melissa Family Chiropractic",
+        "Casa Bella Decor",
+      ],
+    );
+    assert.deepEqual(
+      CARDINAL_CHRISTMAS_VOTE_CATEGORIES.map((category) => category.label),
+      [
+        "Favorite Display",
+        "Christmas Humor Award",
+        "Best Incorporation into Business",
+        "Best Christmas Theme",
+      ],
+    );
+  });
+
+  it("accepts a complete vote and normalizes stored fields", () => {
+    const parsed = validateCardinalChristmasVote(validVote);
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.value.name, "Jane Voter");
+    assert.equal(parsed.value.company, "Melissa Shop");
+    assert.equal(parsed.value.email, "jane@example.com");
+    assert.equal(parsed.value.phone, "(972) 555-0100");
+    assert.equal(parsed.value.favoriteDisplay, "HOPE Coffee");
+  });
+
+  it("allows optional company and phone to be omitted", () => {
+    const parsed = validateCardinalChristmasVote({
+      ...validVote,
+      company: "",
+      phone: "",
+    });
+    assert.equal(parsed.ok, true);
+    if (!parsed.ok) return;
+    assert.equal(parsed.value.company, "");
+    assert.equal(parsed.value.phone, "");
+  });
+
+  it("requires name, email, and one contestant in every category", () => {
+    assert.equal(validateCardinalChristmasVote({ ...validVote, name: "  " }).ok, false);
+    assert.equal(validateCardinalChristmasVote({ ...validVote, email: "" }).ok, false);
+    assert.equal(validateCardinalChristmasVote({ ...validVote, email: "not-an-email" }).ok, false);
+    assert.equal(
+      validateCardinalChristmasVote({ ...validVote, favoriteDisplay: "" }).ok,
+      false,
+    );
+    assert.equal(
+      validateCardinalChristmasVote({
+        ...validVote,
+        christmasHumorAward: "Unknown Shop",
+      }).ok,
+      false,
+    );
+  });
+});

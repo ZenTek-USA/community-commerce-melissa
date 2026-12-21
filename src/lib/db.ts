@@ -8,12 +8,14 @@ import {
 import {
   allowDevMemoryStore,
   deleteMemoryEventRegistration,
+  findMemoryCardinalChristmasVoteByEmail,
   findMemoryEventRegistration,
   getMemoryMemberByEmail,
   getMemoryMemberById,
   listMemoryEventRegistrations,
   listMemoryMembers,
   listMemoryMembersForAdmin,
+  saveMemoryCardinalChristmasVote,
   saveMemoryEventRegistration,
   setMemoryMemberPassword,
   updateMemoryProfile,
@@ -33,6 +35,11 @@ import {
   type EventRegistrationRecord,
   type EventSignupKind,
 } from "@/lib/site-events";
+import {
+  normalizeVoteEmail,
+  type CardinalChristmasVoteInput,
+  type CardinalChristmasVoteRecord,
+} from "@/lib/cardinal-christmas-vote";
 
 let pool: Pool | null = null;
 
@@ -1044,6 +1051,137 @@ export async function markEmailDispatchedForSession(sessionId: string, email: st
     return true;
   } catch (error) {
     console.error("Error recording email dispatch status:", error);
+    return false;
+  }
+}
+
+async function ensureCardinalChristmasVotesTable(dbPool: Pool) {
+  await dbPool.query(`
+    CREATE TABLE IF NOT EXISTS cardinal_christmas_votes (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(120) NOT NULL,
+      company VARCHAR(200),
+      email VARCHAR(255) NOT NULL,
+      phone VARCHAR(50),
+      favorite_display VARCHAR(255) NOT NULL,
+      christmas_humor_award VARCHAR(255) NOT NULL,
+      best_incorporation_into_business VARCHAR(255) NOT NULL,
+      best_christmas_theme VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+  await dbPool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS cardinal_christmas_votes_email_uidx
+    ON cardinal_christmas_votes (LOWER(TRIM(email)));
+  `);
+}
+
+function mapCardinalChristmasVoteRow(row: {
+  id: number;
+  name: string;
+  company?: string | null;
+  email: string;
+  phone?: string | null;
+  favorite_display: string;
+  christmas_humor_award: string;
+  best_incorporation_into_business: string;
+  best_christmas_theme: string;
+  created_at?: string | Date;
+}): CardinalChristmasVoteRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    company: row.company || "",
+    email: normalizeVoteEmail(row.email),
+    phone: row.phone || "",
+    favoriteDisplay: row.favorite_display as CardinalChristmasVoteRecord["favoriteDisplay"],
+    christmasHumorAward: row.christmas_humor_award as CardinalChristmasVoteRecord["christmasHumorAward"],
+    bestIncorporationIntoBusiness:
+      row.best_incorporation_into_business as CardinalChristmasVoteRecord["bestIncorporationIntoBusiness"],
+    bestChristmasTheme: row.best_christmas_theme as CardinalChristmasVoteRecord["bestChristmasTheme"],
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : "",
+  };
+}
+
+export async function findCardinalChristmasVoteByEmail(
+  email: string,
+): Promise<CardinalChristmasVoteRecord | null> {
+  const normalizedEmail = normalizeVoteEmail(email);
+  if (!normalizedEmail) return null;
+
+  const dbPool = getDbPool();
+  if (!dbPool) {
+    return allowDevMemoryStore() ? findMemoryCardinalChristmasVoteByEmail(normalizedEmail) : null;
+  }
+
+  try {
+    await ensureCardinalChristmasVotesTable(dbPool);
+    const res = await dbPool.query(
+      `
+      SELECT id, name, company, email, phone, favorite_display, christmas_humor_award,
+             best_incorporation_into_business, best_christmas_theme, created_at
+      FROM cardinal_christmas_votes
+      WHERE LOWER(TRIM(email)) = $1
+      LIMIT 1;
+      `,
+      [normalizedEmail],
+    );
+    if (!res.rows.length) return null;
+    return mapCardinalChristmasVoteRow(res.rows[0]);
+  } catch (error) {
+    console.error("Error finding Cardinal Christmas vote:", error);
+    return null;
+  }
+}
+
+export async function saveCardinalChristmasVote(
+  input: CardinalChristmasVoteInput,
+): Promise<CardinalChristmasVoteRecord | "duplicate" | false> {
+  const payload: CardinalChristmasVoteInput = {
+    ...input,
+    name: input.name.trim(),
+    company: input.company.trim(),
+    email: normalizeVoteEmail(input.email),
+    phone: input.phone.trim(),
+  };
+
+  const dbPool = getDbPool();
+  if (!dbPool) {
+    if (!allowDevMemoryStore()) return false;
+    return saveMemoryCardinalChristmasVote(payload);
+  }
+
+  try {
+    await ensureCardinalChristmasVotesTable(dbPool);
+    const res = await dbPool.query(
+      `
+      INSERT INTO cardinal_christmas_votes (
+        name, company, email, phone,
+        favorite_display, christmas_humor_award,
+        best_incorporation_into_business, best_christmas_theme
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING id, name, company, email, phone, favorite_display, christmas_humor_award,
+                best_incorporation_into_business, best_christmas_theme, created_at;
+      `,
+      [
+        payload.name,
+        payload.company,
+        payload.email,
+        payload.phone,
+        payload.favoriteDisplay,
+        payload.christmasHumorAward,
+        payload.bestIncorporationIntoBusiness,
+        payload.bestChristmasTheme,
+      ],
+    );
+    return mapCardinalChristmasVoteRow(res.rows[0]);
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+    if (code === "23505") {
+      return "duplicate";
+    }
+    console.error("Error saving Cardinal Christmas vote:", error);
     return false;
   }
 }

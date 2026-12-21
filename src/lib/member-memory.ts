@@ -2,6 +2,11 @@ import type { DirectoryMemberRecord } from "@/lib/db";
 import { DEFAULT_VISIBILITY, type DirectoryVisibility, type MemberProfileFields } from "@/lib/member-portal";
 import { normalizeMemberEmail } from "@/lib/member-portal-auth";
 import {
+  normalizeVoteEmail,
+  type CardinalChristmasVoteInput,
+  type CardinalChristmasVoteRecord,
+} from "@/lib/cardinal-christmas-vote";
+import {
   eventSignupKind,
   getSiteEvent,
   type CardinalChristmasFormDetails,
@@ -23,9 +28,11 @@ export type MemoryMember = DirectoryMemberRecord & DirectoryVisibility & {
 type MemoryEventRegistration = EventRegistrationRecord;
 
 const memoryEventRegistrations: MemoryEventRegistration[] = [];
+const memoryCardinalChristmasVotes: CardinalChristmasVoteRecord[] = [];
 
 const memoryMembers: MemoryMember[] = [];
 let nextId = 1;
+let nextVoteId = 1;
 let seeded = false;
 
 export function allowDevMemoryStore(): boolean {
@@ -35,7 +42,9 @@ export function allowDevMemoryStore(): boolean {
 export function resetMemberMemoryForTests(): void {
   memoryMembers.length = 0;
   memoryEventRegistrations.length = 0;
+  memoryCardinalChristmasVotes.length = 0;
   nextId = 1;
+  nextVoteId = 1;
   seeded = false;
 }
 
@@ -248,5 +257,30 @@ export function deleteMemoryEventRegistration(id: number): boolean {
     return true;
   }
   return false;
+}
+
+export function findMemoryCardinalChristmasVoteByEmail(
+  email: string,
+): CardinalChristmasVoteRecord | null {
+  const needle = normalizeVoteEmail(email);
+  const row = memoryCardinalChristmasVotes.find((vote) => vote.email === needle);
+  return row ? { ...row } : null;
+}
+
+export function saveMemoryCardinalChristmasVote(
+  input: CardinalChristmasVoteInput,
+): CardinalChristmasVoteRecord | "duplicate" {
+  const email = normalizeVoteEmail(input.email);
+  if (findMemoryCardinalChristmasVoteByEmail(email)) {
+    return "duplicate";
+  }
+  const saved: CardinalChristmasVoteRecord = {
+    ...input,
+    email,
+    id: nextVoteId++,
+    createdAt: new Date().toISOString(),
+  };
+  memoryCardinalChristmasVotes.push(saved);
+  return { ...saved };
 }
 
