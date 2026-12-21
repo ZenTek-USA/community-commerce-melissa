@@ -12,7 +12,6 @@ import CardinalChristmasVoteForm from "@/components/CardinalChristmasVoteForm";
 import {
   CARDINAL_CHRISTMAS_CLUE_SHEET_HREF,
   CARDINAL_CHRISTMAS_ROUTE_MAP_HREF,
-  CARDINAL_CHRISTMAS_VOTE_CONTESTANTS,
 } from "@/lib/cardinal-christmas-vote";
 
 export default function CardinalChristmasVotePage() {
@@ -89,23 +88,6 @@ export default function CardinalChristmasVotePage() {
                 </button>
               ))}
             </div>
-
-            <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {CARDINAL_CHRISTMAS_VOTE_CONTESTANTS.map((contestant) => (
-                <li
-                  key={contestant.id}
-                  className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 text-sm flex items-start gap-3"
-                >
-                  <span className="w-7 h-7 rounded-full bg-red-700 text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                    {contestant.stop}
-                  </span>
-                  <div>
-                    <p className="font-bold text-slate-900">{contestant.name}</p>
-                    <p className="text-xs text-slate-600">{contestant.address}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
           </section>
 
           <CardinalChristmasVoteForm />
