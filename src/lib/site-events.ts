@@ -404,11 +404,6 @@ export function isMemberGuestMixerEvent(eventId: string | undefined | null): boo
   return eventId === "oktoberfest" || eventId === "christmas-networking" || eventId === "new-year-networking";
 }
 
-/** Mixers that accept a coupon code for free guest admission. */
-export function mixerAcceptsPromoCode(eventId: SiteEventId): boolean {
-  return eventId === "oktoberfest" || eventId === "christmas-networking";
-}
-
 export function mixerTicketPriceCents(eventId: SiteEventId): number {
   return eventId === "new-year-networking" ? NEW_YEAR_NETWORKING_PRICE_CENTS : OKTOBERFEST_PRICE_CENTS;
 }

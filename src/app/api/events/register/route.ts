@@ -6,6 +6,7 @@ import {
   saveEventRegistration,
 } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { privateEventPromoCodeMatches } from "@/lib/event-promo";
 import { escapeHtml } from "@/lib/html";
 import { resolvePortalAuth } from "@/lib/member-portal-session";
 import {
@@ -163,7 +164,8 @@ export async function POST(request: Request) {
     }
 
     const rawPromo = body.promoCode ?? body.couponCode;
-    if (isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
+    const privatePromoApplied = path === "guest" && privateEventPromoCodeMatches(eventId, rawPromo);
+    if (!privatePromoApplied && isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
       const checkoutMsg =
         eventId === "tent-or-treat"
           ? "Tent spaces are paid registrations ($50 - $75). Please continue through checkout."
@@ -218,6 +220,8 @@ export async function POST(request: Request) {
           : path === "guest"
             ? isComplimentaryOktoberfestGuest
               ? `Guest (Complimentary — Coupon ${OKTOBERFEST_PROMO_CODE})`
+              : privatePromoApplied
+                ? "Guest (Complimentary — Private coupon)"
               : isComplimentaryChristmasGuest
                 ? `Guest (Complimentary — Coupon ${CHRISTMAS_NETWORKING_PROMO_CODE})`
                 : "Guest ($20)"
@@ -251,9 +255,13 @@ export async function POST(request: Request) {
       guests,
       notes,
       membershipStatus: eventMembershipStatus(path, emailIsMember),
-      pricing: eventPricing(eventId, path, rawPromo, spaceOption),
-      amountCents: eventCheckoutAmountCents(eventId, path, Number(guests), spaceOption, rawPromo),
-      paymentStatus: eventPaymentStatus(eventId, path, rawPromo, spaceOption),
+      pricing: privatePromoApplied ? "free" : eventPricing(eventId, path, rawPromo, spaceOption),
+      amountCents: privatePromoApplied
+        ? 0
+        : eventCheckoutAmountCents(eventId, path, Number(guests), spaceOption, rawPromo),
+      paymentStatus: privatePromoApplied
+        ? "complimentary"
+        : eventPaymentStatus(eventId, path, rawPromo, spaceOption),
       details: {
         phone,
         company,
