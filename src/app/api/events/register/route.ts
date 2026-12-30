@@ -25,7 +25,9 @@ import {
   eventRegistrationFormType,
   getSiteEvent,
   getTentSpaceOption,
+  isMemberGuestMixerEvent,
   isPaidEventPath,
+  mixerTicketPriceLabel,
   oktoberfestPromoCodeMatches,
   tentPromoCodeMatches,
   validateEventRegistrationInput,
@@ -165,7 +167,7 @@ export async function POST(request: Request) {
       const checkoutMsg =
         eventId === "tent-or-treat"
           ? "Tent spaces are paid registrations ($50 - $75). Please continue through checkout."
-          : `Non-member tickets for ${event.title} are $20. Continue through checkout.`;
+          : `Non-member tickets for ${event.title} are ${mixerTicketPriceLabel(eventId)}. Continue through checkout.`;
       return NextResponse.json(
         { error: checkoutMsg },
         { status: 402 }
@@ -176,11 +178,11 @@ export async function POST(request: Request) {
     const signedInMatch = auth.status === "ok" && auth.member.email === email;
     const emailIsMember = signedInMatch || (await isActiveDirectoryMemberEmail(email));
 
-    if ((eventId === "oktoberfest" || eventId === "christmas-networking") && path === "member" && !emailIsMember) {
+    if (isMemberGuestMixerEvent(eventId) && path === "member" && !emailIsMember) {
       return NextResponse.json(
         {
           error:
-            "We could not match that email to an active membership. Use the non-member $20 checkout, or sign in to the member portal.",
+            `We could not match that email to an active membership. Use the non-member ${mixerTicketPriceLabel(eventId)} checkout, or sign in to the member portal.`,
           needsPayment: true,
         },
         { status: 403 }
@@ -230,7 +232,9 @@ export async function POST(request: Request) {
     if (existing) {
       return NextResponse.json(
         {
-          error: `This email (${email}) is already registered for ${event.title}! If you need to update your display details or scavenger hunt question, please contact us at info@communitycommercemelissa.org.`,
+          error: `This email (${email}) is already registered for ${event.title}! If you need to update ${
+            eventId === "cardinal-christmas" ? "your display details or scavenger hunt question" : "your registration"
+          }, please contact us at info@communitycommercemelissa.org.`,
           alreadyRegistered: true,
         },
         { status: 409 }

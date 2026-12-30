@@ -3,6 +3,13 @@ export const OKTOBERFEST_PRICE_LABEL = "$20";
 export const CHRISTMAS_NETWORKING_PRICE_CENTS = 2000;
 export const CHRISTMAS_NETWORKING_PRICE_LABEL = "$20";
 
+/** New Year's special: $5 per non-member (regular price $20). Members are free. */
+export const NEW_YEAR_NETWORKING_PRICE_CENTS = 500;
+export const NEW_YEAR_NETWORKING_PRICE_LABEL = "$5";
+export const NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL = "$20";
+export const NEW_YEAR_NETWORKING_SALE_NOTE =
+  "New Year's sale: non-member tickets are $5 each, typically $20 each.";
+
 export type TentSpaceOptionId = "standard" | "larger" | "food-vendor";
 
 export type TentSpaceOption = {
@@ -126,7 +133,8 @@ export type SiteEventId =
   | "pack-with-purpose"
   | "christmas-networking"
   | "christmas-toy-drive"
-  | "cardinal-christmas";
+  | "cardinal-christmas"
+  | "new-year-networking";
 export type EventRegistrationPath =
   | "member"
   | "guest"
@@ -191,6 +199,10 @@ export function resolveChristmasToyDriveImage(): string {
 
 export function resolveCardinalChristmasImage(): string {
   return "/events/melissa-cardinal-christmas.png";
+}
+
+export function resolveNewYearNetworkingImage(): string {
+  return "/events/new-year-networking-night.jpg";
 }
 
 export const SITE_EVENTS: SiteEvent[] = [
@@ -310,6 +322,25 @@ export const SITE_EVENTS: SiteEvent[] = [
     registrationRequired: false,
     href: "/events/christmas-toy-drive",
   },
+  {
+    id: "new-year-networking",
+    slug: "new-year-networking",
+    title: "New Year 2027 Networking Night",
+    kicker: "New Year's Special",
+    date: "2027-01-11",
+    dateLabel: "Monday, January 11, 2027",
+    month: "JAN",
+    day: "11",
+    time: "6:00 PM - 8:00 PM",
+    location: "Melissa City Hall, Multi-Purpose Room",
+    address: "3411 Baker Ave., Melissa, TX 75454",
+    category: "Monthly Networking Mixers",
+    description:
+      "New Year's sale: $5 per non-member (typically $20), free for CCM members. Kick off the new year with the City of Melissa! One community, endless connections. Light appetizers and non-alcoholic drinks included. Proudly sponsored by the City of Melissa.",
+    image: resolveNewYearNetworkingImage(),
+    isFeatured: true,
+    href: "/events/new-year-networking",
+  },
 ];
 
 const CHICAGO_DATE = new Intl.DateTimeFormat("en-CA", {
@@ -358,7 +389,32 @@ export function getSiteEvent(slug: string | undefined | null): SiteEvent | null 
   ) {
     return SITE_EVENTS.find((event) => event.slug === "cardinal-christmas") || null;
   }
+  if (
+    normalized === "new-year" ||
+    normalized === "new-year-2027" ||
+    normalized === "new-year-networking-night"
+  ) {
+    return SITE_EVENTS.find((event) => event.slug === "new-year-networking") || null;
+  }
   return SITE_EVENTS.find((event) => event.slug === normalized) || null;
+}
+
+/** Networking mixers with a free member option and a paid non-member option. */
+export function isMemberGuestMixerEvent(eventId: string | undefined | null): boolean {
+  return eventId === "oktoberfest" || eventId === "christmas-networking" || eventId === "new-year-networking";
+}
+
+/** Mixers that accept a coupon code for free guest admission. */
+export function mixerAcceptsPromoCode(eventId: SiteEventId): boolean {
+  return eventId === "oktoberfest" || eventId === "christmas-networking";
+}
+
+export function mixerTicketPriceCents(eventId: SiteEventId): number {
+  return eventId === "new-year-networking" ? NEW_YEAR_NETWORKING_PRICE_CENTS : OKTOBERFEST_PRICE_CENTS;
+}
+
+export function mixerTicketPriceLabel(eventId: SiteEventId): string {
+  return `$${mixerTicketPriceCents(eventId) / 100}`;
 }
 
 export function isEventRegistrationRequired(
@@ -458,7 +514,7 @@ export function siteEventsAsItems() {
 export function allowedPathsForEvent(eventId: SiteEventId): EventRegistrationPath[] {
   if (eventId === "christmas-toy-drive") return [];
   if (eventId === "cardinal-christmas") return ["participant", "attendee"];
-  if (eventId === "oktoberfest" || eventId === "christmas-networking") return ["member", "guest"];
+  if (isMemberGuestMixerEvent(eventId)) return ["member", "guest"];
   if (eventId === "tent-or-treat") return ["attendee", "sponsor"];
   return ["attendee"];
 }
@@ -512,6 +568,7 @@ export function isPaidEventPath(
   if (eventId === "christmas-networking" && path === "guest") {
     return !christmasNetworkingPromoCodeMatches(promoCode);
   }
+  if (eventId === "new-year-networking" && path === "guest") return true;
   if (eventId === "tent-or-treat" && path === "sponsor") {
     return tentSpaceChargeCents(spaceOption, promoCode) > 0;
   }
@@ -526,7 +583,7 @@ export type EventPartyGuest = {
 
 export function maxPartySize(eventId: SiteEventId, path: EventRegistrationPath): number {
   if (path === "sponsor" || eventId === "cardinal-christmas") return 1;
-  if ((eventId === "oktoberfest" || eventId === "christmas-networking") && path === "member") return 2;
+  if (isMemberGuestMixerEvent(eventId) && path === "member") return 2;
   return 4;
 }
 
@@ -552,7 +609,7 @@ export function eventCheckoutAmountCents(
     return tentSpaceChargeCents(spaceOption, promoCode);
   }
   const count = Math.min(4, Math.max(1, Math.round(Number(partySize) || 1)));
-  return OKTOBERFEST_PRICE_CENTS * count;
+  return mixerTicketPriceCents(eventId) * count;
 }
 
 export function guestTicketPriceLabel(
@@ -771,6 +828,11 @@ export function eventRegistrationFormType(
     }
     return "Christmas Networking Night Registration (Non-Member / Guest)";
   }
+  if (eventId === "new-year-networking") {
+    return path === "member"
+      ? "New Year 2027 Networking Night Registration (Member)"
+      : "New Year 2027 Networking Night Registration (Non-Member / Guest)";
+  }
   if (eventId === "lunch-and-learn") {
     return "Lunch & Learn Registration";
   }
@@ -802,6 +864,13 @@ export function eventConfirmationCopy(eventId: SiteEventId, path: EventRegistrat
     return path === "member"
       ? "You're registered for Christmas Networking Night on Monday, November 30, 2026 (6:00 PM - 8:00 PM) at 3 Nations Brewery — member admission is complimentary!"
       : "You're registered for Christmas Networking Night on Monday, November 30, 2026 (6:00 PM - 8:00 PM) at 3 Nations Brewery. Thank you for supporting Community Commerce Melissa!";
+  }
+  if (eventId === "new-year-networking") {
+    const base =
+      "You're registered for New Year 2027 Networking Night on Monday, January 11, 2027 (6:00 PM - 8:00 PM) at Melissa City Hall, Multi-Purpose Room, 3411 Baker Ave., Melissa, TX 75454.";
+    return path === "member"
+      ? `${base} Member admission is complimentary for you and one guest.`
+      : `${base} Thank you for supporting Community Commerce Melissa!`;
   }
   if (eventId === "lunch-and-learn") {
     return "You're registered. See you at Lunch & Learn — lunch is complimentary.";

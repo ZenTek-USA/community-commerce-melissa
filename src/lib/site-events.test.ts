@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   CHRISTMAS_NETWORKING_PROMO_CODE,
   EVENT_REGISTRATION_CSV_HEADERS,
+  NEW_YEAR_NETWORKING_PRICE_CENTS,
   OKTOBERFEST_PRICE_CENTS,
   OKTOBERFEST_PROMO_CODE,
   christmasNetworkingPromoCodeMatches,
@@ -47,7 +48,7 @@ import {
 describe("site events catalog", () => {
   it("lists Lunch & Learn, Oktoberfest, Pack with Purpose, Christmas Networking Night, Melissa Cardinal Christmas, and Christmas Toy Drive, and excludes cancelled Tent or Treat", () => {
     const items = siteEventsAsItems();
-    assert.equal(items.length, 6);
+    assert.equal(items.length, 7);
     assert.equal(getSiteEvent("tent-or-treat"), null);
     assert.equal(items.find((item) => item.id === "evt-tent-or-treat"), undefined);
     assert.equal(getSiteEvent("pack-with-purpose")?.title, "Pack with Purpose: A Give-Back Lunch & Learn");
@@ -449,6 +450,28 @@ describe("site events catalog", () => {
     assert.equal(roster[5][2], "Fiona Vendor");
   });
 
+  it("prices New Year Networking Night at $5 per non-member, with a member and one guest free", () => {
+    const id = "new-year-networking";
+    assert.equal(getSiteEvent("new-year-networking-night")?.id, id);
+    assert.equal(getSiteEvent(id)?.date, "2027-01-11");
+    assert.deepEqual(allowedPathsForEvent(id), ["member", "guest"]);
+    assert.deepEqual(partySizeOptions(id, "member"), [1, 2]);
+    assert.deepEqual(partySizeOptions(id, "guest"), [1, 2, 3, 4]);
+    assert.equal(NEW_YEAR_NETWORKING_PRICE_CENTS, 500);
+    assert.equal(eventCheckoutAmountCents(id, "guest", 1), 500);
+    assert.equal(eventCheckoutAmountCents(id, "guest", 4), 2000);
+    assert.equal(guestTicketPriceLabel(3, undefined, id), "$15");
+    assert.equal(eventCheckoutAmountCents(id, "member", 1), 0);
+    assert.equal(eventCheckoutAmountCents(id, "member", 2), 0);
+    // Coupons from earlier events do not apply.
+    assert.equal(isPaidEventPath(id, "guest", "VIPTIX"), true);
+
+    const five = validateEventRegistrationInput({
+      eventId: id, path: "guest", name: "A", email: "a@example.com", guests: "5",
+    });
+    assert.equal(five.ok, false);
+  });
+
   it("filters out past events and returns at most the next 3 upcoming events chronologically", () => {
     const items = siteEventsAsItems();
     // On Oct 20, 2026, Oct 12 Lunch & Learn is past; the next 3 are Oct 26 Oktoberfest, Nov 16 Pack with Purpose, and Nov 27 Cardinal Christmas
@@ -477,10 +500,15 @@ describe("site events catalog", () => {
     const dec25 = new Date("2026-12-25T12:00:00-06:00");
     assert.deepEqual(
       getNextUpcomingEvents(items, 3, dec25).map((e) => e.id),
-      ["evt-cardinal-christmas"],
+      ["evt-cardinal-christmas", "evt-new-year-networking"],
     );
     const jan01 = new Date("2027-01-01T12:00:00-06:00");
-    assert.deepEqual(getNextUpcomingEvents(items, 3, jan01), []);
+    assert.deepEqual(
+      getNextUpcomingEvents(items, 3, jan01).map((e) => e.id),
+      ["evt-new-year-networking"],
+    );
+    const jan12 = new Date("2027-01-12T12:00:00-06:00");
+    assert.deepEqual(getNextUpcomingEvents(items, 3, jan12), []);
 
     // When additional upcoming events exist, only the next 3 in chronological order are returned
     const withMore = [
@@ -493,7 +521,7 @@ describe("site events catalog", () => {
       nextThree.map((e) => e.id),
       ["evt-oktoberfest", "evt-nov-early", "evt-pack-with-purpose"],
     );
-    assert.equal(getUpcomingEvents(withMore, oct20).length, 7);
+    assert.equal(getUpcomingEvents(withMore, oct20).length, 8);
     assert.equal(resolveSiteEventForItem(nextOnOct20[0])?.id, "oktoberfest");
     assert.equal(resolveSiteEventForItem(nextOnOct20[1])?.id, "pack-with-purpose");
     assert.equal(resolveSiteEventForItem(nextOnOct20[2])?.id, "cardinal-christmas");

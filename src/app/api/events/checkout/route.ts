@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
+import { findExistingEventRegistration, isActiveDirectoryMemberEmail } from "@/lib/db";
 import { getStripe } from "@/lib/stripe";
 import { getCheckoutOrigin, truncateMeta } from "@/lib/site";
 import { isValidEmail } from "@/lib/html";
 import {
-  OKTOBERFEST_PRICE_CENTS,
+  NEW_YEAR_NETWORKING_SALE_NOTE,
   TENT_OR_TREAT_PROMO_CODE,
   getSiteEvent,
   getTentSpaceOption,
   isPaidEventPath,
+  mixerTicketPriceCents,
   tentPromoCodeMatches,
   tentSpaceChargeCents,
   tentSpaceChargeLabel,
@@ -34,6 +36,30 @@ export async function POST(request: Request) {
     const event = getSiteEvent(eventId);
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
+    }
+
+    const isNewYearSpecial = eventId === "new-year-networking";
+    if (isNewYearSpecial) {
+      // Payments are non-refundable, so stop members and repeat sign-ups before they pay.
+      if (await isActiveDirectoryMemberEmail(email)) {
+        return NextResponse.json(
+          {
+            error:
+              "That email has an active membership, so you don't need to pay. Choose the member option to register yourself and one guest for free.",
+          },
+          { status: 409 }
+        );
+      }
+
+      if (await findExistingEventRegistration(eventId, email)) {
+        return NextResponse.json(
+          {
+            error: `This email (${email}) is already registered for ${event.title}! If you need to update your registration, please contact us at info@communitycommercemelissa.org.`,
+            alreadyRegistered: true,
+          },
+          { status: 409 }
+        );
+      }
     }
 
     let stripe;
@@ -73,10 +99,12 @@ export async function POST(request: Request) {
           {
             price_data: {
               currency: "usd",
-              unit_amount: OKTOBERFEST_PRICE_CENTS,
+              unit_amount: mixerTicketPriceCents(eventId),
               product_data: {
-                name: `${event.title} — guest ticket`,
-                description: "Non-member admission, $20 per guest including yourself. Members register free with a matching membership email.",
+                name: `${event.title} — ${isNewYearSpecial ? "non-member" : "guest"} ticket`,
+                description: isNewYearSpecial
+                  ? `${NEW_YEAR_NETWORKING_SALE_NOTE} Members register free with a matching membership email.`
+                  : "Non-member admission, $20 per guest including yourself. Members register free with a matching membership email.",
                 images: [`${origin}/ccm-logo-transparent.png`],
               },
             },

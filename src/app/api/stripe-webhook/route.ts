@@ -11,6 +11,7 @@ import {
   eventRegistrationFormType,
   formatAdditionalGuests,
   getSiteEvent,
+  mixerTicketPriceLabel,
   type EventRegistrationPath,
 } from "@/lib/site-events";
 
@@ -115,7 +116,7 @@ export async function POST(request: Request) {
 
             const contactDetails: Record<string, string> = {
               Event: siteEvent?.title || metadata.eventId || "Event",
-              Path: isTentSpace ? `Tent Space (${spaceName} — ${spacePrice})` : "Guest ($20 each)",
+              Path: isTentSpace ? `Tent Space (${spaceName} — ${spacePrice})` : `Guest (${mixerTicketPriceLabel(eventId)} each)`,
               Name: name,
               "Stripe Session ID": session.id,
               "Amount Paid": amountFormatted,
