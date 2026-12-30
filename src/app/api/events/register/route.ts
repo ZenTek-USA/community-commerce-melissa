@@ -16,9 +16,7 @@ import {
   CHRISTMAS_NETWORKING_PROMO_CODE,
   OKTOBERFEST_PROMO_CODE,
   TENT_OR_TREAT_PROMO_CODE,
-  chargesEachNonMember,
   christmasNetworkingPromoCodeMatches,
-  countNonMembers,
   eventCheckoutAmountCents,
   eventConfirmationCopy,
   eventMembershipStatus,
@@ -148,7 +146,7 @@ export async function POST(request: Request) {
 
     const {
       eventId,
-      path: requestedPath,
+      path,
       name,
       email,
       phone,
@@ -163,13 +161,6 @@ export async function POST(request: Request) {
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
-
-    const perPerson = chargesEachNonMember(eventId);
-    // On per-person events a member is free even if they picked the non-member option.
-    const path =
-      perPerson && requestedPath === "guest" && (await isActiveDirectoryMemberEmail(email))
-        ? "member"
-        : requestedPath;
 
     const rawPromo = body.promoCode ?? body.couponCode;
     if (isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
@@ -196,18 +187,6 @@ export async function POST(request: Request) {
         },
         { status: 403 }
       );
-    }
-
-    if (perPerson) {
-      const emails = [email, ...additionalGuests.map((guest) => guest.email)];
-      if ((await countNonMembers(emails, isActiveDirectoryMemberEmail)) > 0) {
-        return NextResponse.json(
-          {
-            error: `Non-member guests are ${mixerTicketPriceLabel(eventId)} each. Please continue through checkout.`,
-          },
-          { status: 402 }
-        );
-      }
     }
 
     const formType = eventRegistrationFormType(
@@ -273,10 +252,7 @@ export async function POST(request: Request) {
       notes,
       membershipStatus: eventMembershipStatus(path, emailIsMember),
       pricing: eventPricing(eventId, path, rawPromo, spaceOption),
-      // Per-person events only get here when everyone in the party is a member.
-      amountCents: perPerson
-        ? 0
-        : eventCheckoutAmountCents(eventId, path, Number(guests), spaceOption, rawPromo),
+      amountCents: eventCheckoutAmountCents(eventId, path, Number(guests), spaceOption, rawPromo),
       paymentStatus: eventPaymentStatus(eventId, path, rawPromo, spaceOption),
       details: {
         phone,

@@ -32,10 +32,9 @@ import {
   DEFAULT_TENT_SPACE_OPTION,
   NEW_YEAR_NETWORKING_PRICE_LABEL,
   NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL,
+  NEW_YEAR_NETWORKING_SALE_NOTE,
   OKTOBERFEST_PRICE_LABEL,
   TENT_SPACE_OPTIONS,
-  chargesEachNonMember,
-  eventCheckoutAmountCents,
   getSiteEvent,
   isMemberGuestMixerEvent,
   mixerAcceptsPromoCode,
@@ -240,13 +239,12 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
                   </div>
                 ) : event.id === "new-year-networking" ? (
                   <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
-                    <p className="text-xs font-bold uppercase tracking-widest text-red-700">New Year&apos;s Special</p>
-                    <p className="text-sm text-slate-700"><strong>CCM Members:</strong> Free</p>
+                    <p className="text-xs font-bold uppercase tracking-widest text-red-700">New Year&apos;s Sale</p>
+                    <p className="text-sm text-slate-700"><strong>CCM Members:</strong> Free, plus one guest</p>
                     <p className="text-sm text-slate-700">
-                      <strong>Non-Members:</strong> {NEW_YEAR_NETWORKING_PRICE_LABEL} each{" "}
-                      <span className="text-slate-500">(regularly <span className="line-through">{NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL}</span>)</span>
+                      <strong>Non-Members:</strong> {NEW_YEAR_NETWORKING_PRICE_LABEL} each, up to 4 including yourself{" "}
+                      <span className="text-slate-500">(typically <span className="line-through">{NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL}</span>)</span>
                     </p>
-                    <p className="text-sm text-slate-700"><strong>Party size:</strong> Up to 4 people per sign-up, including yourself</p>
                     <p className="text-sm text-slate-700"><strong>Included:</strong> Light appetizers &amp; non-alcoholic drinks</p>
                     <p className="text-xs text-slate-500 pt-1">Proudly sponsored by the City of Melissa.</p>
                   </div>
@@ -467,12 +465,6 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
     path === "guest" &&
     guestMixerPromoCodeMatches(event.id, appliedPromoCode) &&
     guestMixerPromoCodeMatches(event.id, promoCode);
-  const isPerPerson = chargesEachNonMember(event.id);
-  // Estimate for per-person events; checkout also waives guests who are members.
-  const perPersonTotalCents = isPerPerson
-    ? eventCheckoutAmountCents(event.id, path, Number(form.guests) || 1)
-    : 0;
-
   const applyPromoCode = () => {
     if (guestMixerPromoCodeMatches(event.id, promoCode)) {
       setAppliedPromoCode(promoCode.trim());
@@ -501,22 +493,19 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
     setError("");
     setDone("");
     try {
-      if (perPersonTotalCents > 0 || (path === "guest" && !promoApplied)) {
+      if (path === "guest" && !promoApplied) {
         const res = await fetch("/api/events/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ eventId: event.id, path, ...form }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!data.free) {
-          if (!res.ok || !data.url) {
-            setError(data.error || "Could not start checkout.");
-            if (data.needsPayment) setPath("guest");
-            return;
-          }
-          window.location.href = data.url;
+        if (!res.ok || !data.url) {
+          setError(data.error || "Could not start checkout.");
           return;
         }
+        window.location.href = data.url;
+        return;
       }
 
       const res = await fetch("/api/events/register", {
@@ -571,9 +560,9 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
       {signedIn && path === "member" && (
         <p className="text-xs text-emerald-700 font-semibold">Signed in as {portal.member?.email}. Member admission is complimentary.</p>
       )}
-      {isPerPerson && (
-        <p className="text-xs text-slate-600">
-          Register up to 4 people, including yourself. Non-members are {mixerTicketPriceLabel(event.id)} each. Anyone whose email matches an active membership is free, and that is applied at checkout.
+      {event.id === "new-year-networking" && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          {NEW_YEAR_NETWORKING_SALE_NOTE}
         </p>
       )}
       {mixerAcceptsPromoCode(event.id) && path === "guest" && (
@@ -610,17 +599,15 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
         </div>
       )}
       <SharedFields form={form} setForm={setForm} eventId={event.id} path={path} />
-      <TermsAgreement checked={agreed} onChange={setAgreed} variant="light" includeRefund={perPersonTotalCents > 0 || (path === "guest" && !promoApplied)} />
+      <TermsAgreement checked={agreed} onChange={setAgreed} variant="light" includeRefund={path === "guest" && !promoApplied} />
       {error && <p className="text-sm text-red-700">{error}</p>}
       {done && <p className="text-sm text-emerald-700 font-semibold">{done}</p>}
       <button type="submit" disabled={busy || !agreed} className="btn-red px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider disabled:opacity-50 inline-flex items-center gap-2">
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-        {perPersonTotalCents > 0
-          ? `Pay $${perPersonTotalCents / 100} and register`
-          : path === "guest"
+        {path === "guest"
           ? promoApplied
             ? "Register free with coupon ($0)"
-            : `Pay ${guestTicketPriceLabel(Number(form.guests) || 1)} and register`
+            : `Pay ${guestTicketPriceLabel(Number(form.guests) || 1, undefined, event.id)} and register`
           : "Register as member"}
       </button>
       {!signedIn && path === "member" && (

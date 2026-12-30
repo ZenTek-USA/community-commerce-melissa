@@ -18,6 +18,7 @@ import {
 import { MOCK_EVENTS } from "@/data/mockData";
 import {
   CARDINAL_CHRISTMAS_INFO_HREF,
+  NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL,
   formatEventDateLabel,
   getNextUpcomingEvents,
   isMemberGuestMixerEvent,
@@ -249,7 +250,14 @@ export default function HomeUpcomingEvents({
                       </button>
                       <div className="flex items-center justify-between text-xs pt-1 px-1">
                         <span className="text-slate-300 text-[11px]">
-                          <strong className="text-emerald-400">Members Free</strong> · {siteEvent.id === "oktoberfest" ? "Guests" : "Non-Members"} {mixerTicketPriceLabel(siteEvent.id)}
+                          <strong className="text-emerald-400">Members Free</strong> · {siteEvent.id === "oktoberfest" ? "Guests" : "Non-Members"}{" "}
+                          {siteEvent.id === "new-year-networking" && (
+                            <><span className="line-through text-slate-500">{NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL}</span>{" "}</>
+                          )}
+                          {mixerTicketPriceLabel(siteEvent.id)}
+                          {siteEvent.id === "new-year-networking" && (
+                            <strong className="block text-amber-300">New Year&apos;s sale</strong>
+                          )}
                         </span>
                         <Link
                           href={detailsHref}

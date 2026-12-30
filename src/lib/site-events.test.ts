@@ -18,7 +18,6 @@ import {
   allowedPathsForEvent,
   calculateEventRegistrationsSummary,
   chicagoCalendarDate,
-  countNonMembers,
   eventCheckinRosterCsvRows,
   eventCheckoutAmountCents,
   eventConfirmationCopy,
@@ -451,18 +450,19 @@ describe("site events catalog", () => {
     assert.equal(roster[5][2], "Fiona Vendor");
   });
 
-  it("prices New Year Networking Night at $5 per non-member with members free", async () => {
+  it("prices New Year Networking Night at $5 per non-member, with a member and one guest free", () => {
     const id = "new-year-networking";
     assert.equal(getSiteEvent("new-year-networking-night")?.id, id);
     assert.equal(getSiteEvent(id)?.date, "2027-01-11");
     assert.deepEqual(allowedPathsForEvent(id), ["member", "guest"]);
-    assert.deepEqual(partySizeOptions(id, "member"), [1, 2, 3, 4]);
+    assert.deepEqual(partySizeOptions(id, "member"), [1, 2]);
     assert.deepEqual(partySizeOptions(id, "guest"), [1, 2, 3, 4]);
     assert.equal(NEW_YEAR_NETWORKING_PRICE_CENTS, 500);
     assert.equal(eventCheckoutAmountCents(id, "guest", 1), 500);
     assert.equal(eventCheckoutAmountCents(id, "guest", 4), 2000);
+    assert.equal(guestTicketPriceLabel(3, undefined, id), "$15");
     assert.equal(eventCheckoutAmountCents(id, "member", 1), 0);
-    assert.equal(eventCheckoutAmountCents(id, "member", 4), 1500);
+    assert.equal(eventCheckoutAmountCents(id, "member", 2), 0);
     // Coupons from earlier events do not apply.
     assert.equal(isPaidEventPath(id, "guest", "VIPTIX"), true);
 
@@ -470,13 +470,6 @@ describe("site events catalog", () => {
       eventId: id, path: "guest", name: "A", email: "a@example.com", guests: "5",
     });
     assert.equal(five.ok, false);
-
-    const isMember = async (email: string) => email === "member@example.com";
-    assert.equal(await countNonMembers(["a@example.com", "b@example.com"], isMember), 2);
-    assert.equal(await countNonMembers(["a@example.com", "Member@example.com"], isMember), 1);
-    assert.equal(await countNonMembers(["member@example.com"], isMember), 0);
-    // One membership waives one person, even when its email is repeated.
-    assert.equal(await countNonMembers(["member@example.com", "member@example.com"], isMember), 1);
   });
 
   it("filters out past events and returns at most the next 3 upcoming events chronologically", () => {

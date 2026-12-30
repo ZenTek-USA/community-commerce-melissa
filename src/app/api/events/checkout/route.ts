@@ -4,14 +4,12 @@ import { getStripe } from "@/lib/stripe";
 import { getCheckoutOrigin, truncateMeta } from "@/lib/site";
 import { isValidEmail } from "@/lib/html";
 import {
+  NEW_YEAR_NETWORKING_SALE_NOTE,
   TENT_OR_TREAT_PROMO_CODE,
-  chargesEachNonMember,
-  countNonMembers,
   getSiteEvent,
   getTentSpaceOption,
   isPaidEventPath,
   mixerTicketPriceCents,
-  mixerTicketPriceLabel,
   tentPromoCodeMatches,
   tentSpaceChargeCents,
   tentSpaceChargeLabel,
@@ -28,12 +26,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const { eventId, name, email, phone, company, guests, additionalGuests, notes, spaceOption } = parsed.value;
-    let path = parsed.value.path;
-    let ticketCount = Number(guests) || 1;
+    const { eventId, path, name, email, phone, company, guests, additionalGuests, notes, spaceOption } = parsed.value;
+    const partySize = Number(guests) || 1;
     const rawPromo = body.promoCode ?? body.couponCode;
-    const perPerson = chargesEachNonMember(eventId);
-    if (!perPerson && !isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
+    if (!isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
       return NextResponse.json({ error: "This registration path does not use checkout." }, { status: 400 });
     }
 
@@ -42,18 +38,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
 
-    if (perPerson) {
-      const primaryIsMember = await isActiveDirectoryMemberEmail(email);
-      if (path === "member" && !primaryIsMember) {
+    const isNewYearSpecial = eventId === "new-year-networking";
+    if (isNewYearSpecial) {
+      // Payments are non-refundable, so stop members and repeat sign-ups before they pay.
+      if (await isActiveDirectoryMemberEmail(email)) {
         return NextResponse.json(
           {
-            error: `We could not match that email to an active membership. Use the email on your membership, or continue as a non-member (${mixerTicketPriceLabel(eventId)}).`,
-            needsPayment: true,
+            error:
+              "That email has an active membership, so you don't need to pay. Choose the member option to register yourself and one guest for free.",
           },
-          { status: 403 }
+          { status: 409 }
         );
       }
-      path = primaryIsMember ? "member" : "guest";
 
       if (await findExistingEventRegistration(eventId, email)) {
         return NextResponse.json(
@@ -63,15 +59,6 @@ export async function POST(request: Request) {
           },
           { status: 409 }
         );
-      }
-
-      ticketCount = await countNonMembers(
-        [email, ...additionalGuests.map((guest) => guest.email)],
-        isActiveDirectoryMemberEmail,
-      );
-      if (ticketCount === 0) {
-        // Everyone is a member, so the client registers without checkout.
-        return NextResponse.json({ free: true });
       }
     }
 
@@ -114,14 +101,14 @@ export async function POST(request: Request) {
               currency: "usd",
               unit_amount: mixerTicketPriceCents(eventId),
               product_data: {
-                name: `${event.title} — ${perPerson ? "non-member" : "guest"} ticket`,
-                description: perPerson
-                  ? `New Year's special: ${mixerTicketPriceLabel(eventId)} per non-member (regularly $20). Members are free with a matching membership email.`
+                name: `${event.title} — ${isNewYearSpecial ? "non-member" : "guest"} ticket`,
+                description: isNewYearSpecial
+                  ? `${NEW_YEAR_NETWORKING_SALE_NOTE} Members register free with a matching membership email.`
                   : "Non-member admission, $20 per guest including yourself. Members register free with a matching membership email.",
                 images: [`${origin}/ccm-logo-transparent.png`],
               },
             },
-            quantity: ticketCount,
+            quantity: partySize,
           },
         ];
 
