@@ -28,7 +28,6 @@ import {
   guestTicketPriceLabel,
   isMemberGuestMixerEvent,
   isPaidEventPath,
-  mixerAcceptsPromoCode,
   mixerTicketPriceLabel,
   tentPromoCodeMatches,
   tentSpaceChargeLabel,
@@ -195,16 +194,47 @@ export default function EventRegistrationModal({
   const tentPromoApplied =
     isTentOrTreat && tentPromoCodeMatches(appliedPromoCode) && tentPromoCodeMatches(promoCode);
   const tentStandardCompApplied = tentPromoApplied && spaceOption === "standard";
+  // The New Year code is private, so the server checks it instead of the browser.
+  const guestPromoMatches = (value: string) =>
+    isNewYearNetworking
+      ? appliedPromoCode !== "" && value.trim() === appliedPromoCode
+      : guestMixerPromoCodeMatches(event.id, value);
   const oktoberfestPromoApplied =
     isMemberGuestMixer &&
     activePath === "guest" &&
-    guestMixerPromoCodeMatches(event.id, appliedPromoCode) &&
-    guestMixerPromoCodeMatches(event.id, promoCode);
+    guestPromoMatches(appliedPromoCode) &&
+    guestPromoMatches(promoCode);
   const promoApplied = tentPromoApplied || oktoberfestPromoApplied;
   const tentPriceLabel = (optionId: TentSpaceOptionId) =>
     tentPromoApplied ? tentSpaceChargeLabel(optionId, appliedPromoCode) : TENT_SPACE_OPTIONS[optionId].priceLabel;
 
-  const applyPromoCode = () => {
+  const applyPromoCode = async () => {
+    if (isNewYearNetworking) {
+      const code = promoCode.trim();
+      setAppliedPromoCode("");
+      if (!code) {
+        setPromoNotice("");
+        return;
+      }
+      setPromoNotice("Checking code...");
+      const res = await fetch("/api/events/promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId: event.id, promoCode: code }),
+      }).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      if (data?.valid) {
+        setAppliedPromoCode(code);
+        setPromoNotice("Coupon applied — admission is free for everyone in this sign-up.");
+      } else {
+        setPromoNotice(
+          data
+            ? "That coupon code is not recognized. Clear it to continue at the $5 sale price."
+            : "Could not check that code. Please try again."
+        );
+      }
+      return;
+    }
     if (isMemberGuestMixer) {
       if (guestMixerPromoCodeMatches(event.id, promoCode)) {
         setAppliedPromoCode(promoCode.trim());
@@ -234,7 +264,7 @@ export default function EventRegistrationModal({
   const changePromoCode = (value: string) => {
     setPromoCode(value);
     const stillMatches = isMemberGuestMixer
-      ? guestMixerPromoCodeMatches(event.id, value)
+      ? guestPromoMatches(value)
       : tentPromoCodeMatches(value);
     if (appliedPromoCode && !stillMatches) {
       setAppliedPromoCode("");
@@ -244,6 +274,11 @@ export default function EventRegistrationModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Don't charge someone who typed a code but hasn't applied it.
+    if (isNewYearNetworking && activePath === "guest" && promoCode.trim() && !oktoberfestPromoApplied) {
+      await applyPromoCode();
+      return;
+    }
     setBusy(true);
     setError("");
 
@@ -257,7 +292,10 @@ export default function EventRegistrationModal({
       isTentOrTreat && activePath === "sponsor" ? spaceOption : undefined;
 
     try {
-      if (isPaidEventPath(event.id, activePath, activePromoForSubmit, activeSpaceForSubmit)) {
+      if (
+        !oktoberfestPromoApplied &&
+        isPaidEventPath(event.id, activePath, activePromoForSubmit, activeSpaceForSubmit)
+      ) {
         const res = await fetch("/api/events/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -566,7 +604,7 @@ export default function EventRegistrationModal({
                     </div>
                   )}
 
-                  {mixerAcceptsPromoCode(event.id) && activePath === "guest" && (
+                  {isMemberGuestMixer && activePath === "guest" && (
                     <label className="block space-y-1 pt-1">
                       <span className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
                         Coupon code

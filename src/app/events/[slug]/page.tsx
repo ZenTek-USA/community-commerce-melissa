@@ -37,7 +37,6 @@ import {
   TENT_SPACE_OPTIONS,
   getSiteEvent,
   isMemberGuestMixerEvent,
-  mixerAcceptsPromoCode,
   mixerTicketPriceLabel,
   guestMixerPromoCodeMatches,
   guestTicketPriceLabel,
@@ -461,11 +460,43 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
 
+  // The New Year code is private, so the server checks it instead of the browser.
+  const hasPrivatePromo = event.id === "new-year-networking";
+  const guestPromoMatches = (value: string) =>
+    hasPrivatePromo
+      ? appliedPromoCode !== "" && value.trim() === appliedPromoCode
+      : guestMixerPromoCodeMatches(event.id, value);
   const promoApplied =
     path === "guest" &&
-    guestMixerPromoCodeMatches(event.id, appliedPromoCode) &&
-    guestMixerPromoCodeMatches(event.id, promoCode);
-  const applyPromoCode = () => {
+    guestPromoMatches(appliedPromoCode) &&
+    guestPromoMatches(promoCode);
+  const applyPromoCode = async () => {
+    if (hasPrivatePromo) {
+      const code = promoCode.trim();
+      setAppliedPromoCode("");
+      if (!code) {
+        setPromoNotice("");
+        return;
+      }
+      setPromoNotice("Checking code...");
+      const res = await fetch("/api/events/promo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId: event.id, promoCode: code }),
+      }).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      if (data?.valid) {
+        setAppliedPromoCode(code);
+        setPromoNotice("Coupon applied — admission is free for everyone in this sign-up.");
+      } else {
+        setPromoNotice(
+          data
+            ? "That coupon code is not recognized. Clear it to continue at the $5 sale price."
+            : "Could not check that code. Please try again."
+        );
+      }
+      return;
+    }
     if (guestMixerPromoCodeMatches(event.id, promoCode)) {
       setAppliedPromoCode(promoCode.trim());
       setPromoNotice("Coupon applied — guest admission is now free ($0).");
@@ -481,7 +512,7 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
 
   const changePromoCode = (value: string) => {
     setPromoCode(value);
-    if (appliedPromoCode && !guestMixerPromoCodeMatches(event.id, value)) {
+    if (appliedPromoCode && !guestPromoMatches(value)) {
       setAppliedPromoCode("");
       setPromoNotice("");
     }
@@ -489,6 +520,11 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
 
   const submit = async (eventSubmit: React.FormEvent) => {
     eventSubmit.preventDefault();
+    // Don't charge someone who typed a code but hasn't applied it.
+    if (hasPrivatePromo && path === "guest" && promoCode.trim() && !promoApplied) {
+      await applyPromoCode();
+      return;
+    }
     setBusy(true);
     setError("");
     setDone("");
@@ -565,7 +601,7 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
           {NEW_YEAR_NETWORKING_SALE_NOTE}
         </p>
       )}
-      {mixerAcceptsPromoCode(event.id) && path === "guest" && (
+      {path === "guest" && (
         <div className="space-y-1">
           <span className="block text-xs font-bold text-slate-700 uppercase">Coupon code</span>
           <div className="flex gap-2">
