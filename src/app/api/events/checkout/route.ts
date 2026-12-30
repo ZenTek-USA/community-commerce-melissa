@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
+import { findExistingEventRegistration, isActiveDirectoryMemberEmail } from "@/lib/db";
 import { getStripe } from "@/lib/stripe";
 import { getCheckoutOrigin, truncateMeta } from "@/lib/site";
 import { isValidEmail } from "@/lib/html";
 import {
-  OKTOBERFEST_PRICE_CENTS,
   TENT_OR_TREAT_PROMO_CODE,
+  chargesEachNonMember,
+  countNonMembers,
   getSiteEvent,
   getTentSpaceOption,
   isPaidEventPath,
+  mixerTicketPriceCents,
+  mixerTicketPriceLabel,
   tentPromoCodeMatches,
   tentSpaceChargeCents,
   tentSpaceChargeLabel,
@@ -24,16 +28,51 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 });
     }
 
-    const { eventId, path, name, email, phone, company, guests, additionalGuests, notes, spaceOption } = parsed.value;
-    const partySize = Number(guests) || 1;
+    const { eventId, name, email, phone, company, guests, additionalGuests, notes, spaceOption } = parsed.value;
+    let path = parsed.value.path;
+    let ticketCount = Number(guests) || 1;
     const rawPromo = body.promoCode ?? body.couponCode;
-    if (!isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
+    const perPerson = chargesEachNonMember(eventId);
+    if (!perPerson && !isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
       return NextResponse.json({ error: "This registration path does not use checkout." }, { status: 400 });
     }
 
     const event = getSiteEvent(eventId);
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
+    }
+
+    if (perPerson) {
+      const primaryIsMember = await isActiveDirectoryMemberEmail(email);
+      if (path === "member" && !primaryIsMember) {
+        return NextResponse.json(
+          {
+            error: `We could not match that email to an active membership. Use the email on your membership, or continue as a non-member (${mixerTicketPriceLabel(eventId)}).`,
+            needsPayment: true,
+          },
+          { status: 403 }
+        );
+      }
+      path = primaryIsMember ? "member" : "guest";
+
+      if (await findExistingEventRegistration(eventId, email)) {
+        return NextResponse.json(
+          {
+            error: `This email (${email}) is already registered for ${event.title}! If you need to update your registration, please contact us at info@communitycommercemelissa.org.`,
+            alreadyRegistered: true,
+          },
+          { status: 409 }
+        );
+      }
+
+      ticketCount = await countNonMembers(
+        [email, ...additionalGuests.map((guest) => guest.email)],
+        isActiveDirectoryMemberEmail,
+      );
+      if (ticketCount === 0) {
+        // Everyone is a member, so the client registers without checkout.
+        return NextResponse.json({ free: true });
+      }
     }
 
     let stripe;
@@ -73,14 +112,16 @@ export async function POST(request: Request) {
           {
             price_data: {
               currency: "usd",
-              unit_amount: OKTOBERFEST_PRICE_CENTS,
+              unit_amount: mixerTicketPriceCents(eventId),
               product_data: {
-                name: `${event.title} — guest ticket`,
-                description: "Non-member admission, $20 per guest including yourself. Members register free with a matching membership email.",
+                name: `${event.title} — ${perPerson ? "non-member" : "guest"} ticket`,
+                description: perPerson
+                  ? `New Year's special: ${mixerTicketPriceLabel(eventId)} per non-member (regularly $20). Members are free with a matching membership email.`
+                  : "Non-member admission, $20 per guest including yourself. Members register free with a matching membership email.",
                 images: [`${origin}/ccm-logo-transparent.png`],
               },
             },
-            quantity: partySize,
+            quantity: ticketCount,
           },
         ];
 

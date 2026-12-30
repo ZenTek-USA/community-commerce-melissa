@@ -21,11 +21,16 @@ import CardinalChristmasRegistrationForm from "@/components/CardinalChristmasReg
 import {
   CARDINAL_CHRISTMAS_INFO_HREF,
   DEFAULT_TENT_SPACE_OPTION,
-  OKTOBERFEST_PRICE_LABEL,
+  NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL,
   TENT_SPACE_OPTIONS,
+  chargesEachNonMember,
+  eventCheckoutAmountCents,
   guestMixerPromoCodeMatches,
   guestTicketPriceLabel,
+  isMemberGuestMixerEvent,
   isPaidEventPath,
+  mixerAcceptsPromoCode,
+  mixerTicketPriceLabel,
   tentPromoCodeMatches,
   tentSpaceChargeLabel,
   partySizeOptions,
@@ -114,7 +119,7 @@ export default function EventRegistrationModal({
     let path: EventRegistrationPath = "attendee";
     if (event.id === "cardinal-christmas") {
       path = "participant";
-    } else if (event.id === "oktoberfest" || event.id === "christmas-networking") {
+    } else if (isMemberGuestMixerEvent(event.id)) {
       path = initialPath || (portal.status === "ok" ? "member" : "guest");
     } else if (event.id === "tent-or-treat") {
       path = initialPath === "sponsor" ? "sponsor" : "attendee";
@@ -145,13 +150,15 @@ export default function EventRegistrationModal({
   if (!isOpen || !event) return null;
 
   const isTentOrTreat = event.id === "tent-or-treat";
-  const isOktoberfest = event.id === "oktoberfest";
   const isChristmasNetworking = event.id === "christmas-networking";
   const isChristmasToyDrive = event.id === "christmas-toy-drive";
-  const isMemberGuestMixer = isOktoberfest || isChristmasNetworking;
+  const isMemberGuestMixer = isMemberGuestMixerEvent(event.id);
+  const isPerPerson = chargesEachNonMember(event.id);
   const isLunchAndLearn = event.id === "lunch-and-learn";
   const isPackWithPurpose = event.id === "pack-with-purpose";
-  const calendarDates = isChristmasToyDrive
+  const calendarDates = isPerPerson
+    ? "20270112T000000Z/20270112T020000Z"
+    : isChristmasToyDrive
     ? "20261218T233000Z/20261219T013000Z"
     : isChristmasNetworking
       ? "20261201T000000Z/20261201T020000Z"
@@ -197,6 +204,11 @@ export default function EventRegistrationModal({
   const promoApplied = tentPromoApplied || oktoberfestPromoApplied;
   const tentPriceLabel = (optionId: TentSpaceOptionId) =>
     tentPromoApplied ? tentSpaceChargeLabel(optionId, appliedPromoCode) : TENT_SPACE_OPTIONS[optionId].priceLabel;
+
+  // Estimate for per-person events; checkout also waives guests who are members.
+  const perPersonTotalCents = isPerPerson
+    ? eventCheckoutAmountCents(event.id, activePath, Number(form.guests) || 1)
+    : 0;
 
   const applyPromoCode = () => {
     if (isMemberGuestMixer) {
@@ -251,7 +263,10 @@ export default function EventRegistrationModal({
       isTentOrTreat && activePath === "sponsor" ? spaceOption : undefined;
 
     try {
-      if (isPaidEventPath(event.id, activePath, activePromoForSubmit, activeSpaceForSubmit)) {
+      if (
+        perPersonTotalCents > 0 ||
+        isPaidEventPath(event.id, activePath, activePromoForSubmit, activeSpaceForSubmit)
+      ) {
         const res = await fetch("/api/events/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -264,13 +279,16 @@ export default function EventRegistrationModal({
           }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.url) {
-          setError(data.error || "Could not start checkout.");
-          setBusy(false);
+        if (!data.free) {
+          if (!res.ok || !data.url) {
+            setError(data.error || "Could not start checkout.");
+            if (data.needsPayment) setActivePath("guest");
+            setBusy(false);
+            return;
+          }
+          window.location.href = data.url;
           return;
         }
-        window.location.href = data.url;
-        return;
       }
 
       const res = await fetch("/api/events/register", {
@@ -500,7 +518,9 @@ export default function EventRegistrationModal({
                         <span className="text-emerald-400 uppercase text-[10px] font-black">Free</span>
                       </div>
                       <span className="text-[11px] text-slate-400">
-                        Member admission + 1 guest included
+                        {isPerPerson
+                          ? `Bring up to 3 guests (${mixerTicketPriceLabel(event.id)} per non-member)`
+                          : "Member admission + 1 guest included"}
                       </span>
                     </button>
 
@@ -520,13 +540,18 @@ export default function EventRegistrationModal({
                             oktoberfestPromoApplied ? "text-emerald-400 uppercase text-[10px]" : "text-amber-300"
                           }`}
                         >
-                          {oktoberfestPromoApplied ? "Free ($0)" : OKTOBERFEST_PRICE_LABEL}
+                          {isPerPerson && (
+                            <span className="line-through opacity-60 mr-1">
+                              {NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL}
+                            </span>
+                          )}
+                          {oktoberfestPromoApplied ? "Free ($0)" : mixerTicketPriceLabel(event.id)}
                         </span>
                       </div>
                       <span className="text-[11px] text-slate-400">
                         {oktoberfestPromoApplied
                           ? "Up to 4 guests (free with coupon)"
-                          : "Up to 4 guests ($20 each at checkout)"}
+                          : `Up to 4 ${isPerPerson ? "people" : "guests"} (${mixerTicketPriceLabel(event.id)} each at checkout)`}
                       </span>
                     </button>
                   </div>
@@ -545,7 +570,16 @@ export default function EventRegistrationModal({
                     </div>
                   )}
 
-                  {isMemberGuestMixer && activePath === "guest" && (
+                  {isPerPerson && (
+                    <div className="bg-red-700/15 border border-red-500/30 rounded-xl p-3 text-xs text-red-200 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-red-400 shrink-0" />
+                      <span>
+                        Light appetizers &amp; non-alcoholic drinks included. Anyone whose email matches an active membership is free, and that is applied at checkout.
+                      </span>
+                    </div>
+                  )}
+
+                  {mixerAcceptsPromoCode(event.id) && activePath === "guest" && (
                     <label className="block space-y-1 pt-1">
                       <span className="block text-xs font-bold text-slate-300 uppercase tracking-wider">
                         Coupon code
@@ -939,6 +973,7 @@ export default function EventRegistrationModal({
                   id={`modal-agree-${event.id}-${activePath}`}
                   includeRefund={
                     (activePath === "guest" && !oktoberfestPromoApplied) ||
+                    perPersonTotalCents > 0 ||
                     (isTentOrTreat && activePath === "sponsor" && !tentStandardCompApplied)
                   }
                 />
@@ -958,7 +993,9 @@ export default function EventRegistrationModal({
               >
                 {busy && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>
-                  {activePath === "guest"
+                  {perPersonTotalCents > 0
+                    ? `Proceed to Checkout ($${perPersonTotalCents / 100})`
+                    : activePath === "guest"
                     ? oktoberfestPromoApplied
                       ? "Confirm Free Guest Registration ($0)"
                       : `Proceed to Checkout (${guestTicketPriceLabel(Number(form.guests) || 1)})`

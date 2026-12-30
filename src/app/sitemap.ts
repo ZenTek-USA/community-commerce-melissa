@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/events/cardinal-christmas",
     "/events/cardinal-christmas/info",
     "/events/christmas-toy-drive",
+    "/events/new-year-networking",
     "/give-donate",
     "/donate",
     "/membership",

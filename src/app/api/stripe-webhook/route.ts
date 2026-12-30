@@ -7,10 +7,12 @@ import { getStripe } from "@/lib/stripe";
 import { isStripeCheckoutFulfilled } from "@/lib/membership-coupons";
 import {
   additionalGuestsFromMetadata,
+  chargesEachNonMember,
   eventConfirmationCopy,
   eventRegistrationFormType,
   formatAdditionalGuests,
   getSiteEvent,
+  mixerTicketPriceLabel,
   type EventRegistrationPath,
 } from "@/lib/site-events";
 
@@ -97,7 +99,8 @@ export async function POST(request: Request) {
               company: metadata.company || "",
               guests: metadata.guests || "1",
               notes: metadata.notes || "",
-              membershipStatus: "non_member",
+              membershipStatus:
+                chargesEachNonMember(eventId) && path === "member" ? "member" : "non_member",
               pricing: "paid",
               amountCents: session.amount_total || 0,
               paymentStatus: "paid",
@@ -115,7 +118,9 @@ export async function POST(request: Request) {
 
             const contactDetails: Record<string, string> = {
               Event: siteEvent?.title || metadata.eventId || "Event",
-              Path: isTentSpace ? `Tent Space (${spaceName} — ${spacePrice})` : "Guest ($20 each)",
+              Path: isTentSpace ? `Tent Space (${spaceName} — ${spacePrice})` : path === "member"
+                  ? `Member (free) with non-member guests (${mixerTicketPriceLabel(eventId)} each)`
+                  : `Guest (${mixerTicketPriceLabel(eventId)} each)`,
               Name: name,
               "Stripe Session ID": session.id,
               "Amount Paid": amountFormatted,

@@ -30,9 +30,16 @@ import {
   CARDINAL_CHRISTMAS_INFO_HREF,
   CARDINAL_CHRISTMAS_PROGRAM_DOCX_HREF,
   DEFAULT_TENT_SPACE_OPTION,
+  NEW_YEAR_NETWORKING_PRICE_LABEL,
+  NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL,
   OKTOBERFEST_PRICE_LABEL,
   TENT_SPACE_OPTIONS,
+  chargesEachNonMember,
+  eventCheckoutAmountCents,
   getSiteEvent,
+  isMemberGuestMixerEvent,
+  mixerAcceptsPromoCode,
+  mixerTicketPriceLabel,
   guestMixerPromoCodeMatches,
   guestTicketPriceLabel,
   tentPromoCodeMatches,
@@ -157,7 +164,7 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
                   {registered === "paid"
                     ? event.id === "tent-or-treat"
                       ? "Tent space payment received. Your booth space is reserved and a confirmation email has been sent."
-                      : "Guest ticket payment received. A confirmation is on its way."
+                      : "Ticket payment received. A confirmation is on its way."
                     : "We saved your registration and emailed a confirmation."}
                 </p>
               </div>
@@ -231,6 +238,18 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
                     <p className="text-sm text-slate-700"><strong>Featuring:</strong> Games, prizes, networking fun &amp; music by DJ Smiley.</p>
                     <p className="text-xs text-slate-500 pt-1">The last networking event for this year — hosted at 3 Nations Brewery in Anna, TX.</p>
                   </div>
+                ) : event.id === "new-year-networking" ? (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-widest text-red-700">New Year&apos;s Special</p>
+                    <p className="text-sm text-slate-700"><strong>CCM Members:</strong> Free</p>
+                    <p className="text-sm text-slate-700">
+                      <strong>Non-Members:</strong> {NEW_YEAR_NETWORKING_PRICE_LABEL} each{" "}
+                      <span className="text-slate-500">(regularly <span className="line-through">{NEW_YEAR_NETWORKING_REGULAR_PRICE_LABEL}</span>)</span>
+                    </p>
+                    <p className="text-sm text-slate-700"><strong>Party size:</strong> Up to 4 people per sign-up, including yourself</p>
+                    <p className="text-sm text-slate-700"><strong>Included:</strong> Light appetizers &amp; non-alcoholic drinks</p>
+                    <p className="text-xs text-slate-500 pt-1">Proudly sponsored by the City of Melissa.</p>
+                  </div>
                 ) : event.id === "pack-with-purpose" ? (
                   <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
                     <p className="text-xs font-bold uppercase tracking-widest text-red-700">Free to Attend · Give-Back Lunch &amp; Learn</p>
@@ -282,7 +301,7 @@ function EventDetailClient({ event }: { event: SiteEvent }) {
                     variant="light"
                     memberDefaults={portal.member}
                   />
-                ) : event.id === "oktoberfest" || event.id === "christmas-networking" ? (
+                ) : isMemberGuestMixerEvent(event.id) ? (
                   <OktoberfestForm key={portal.member?.email || "guest"} event={event} portal={portal} />
                 ) : (
                   <TentForm
@@ -448,6 +467,11 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
     path === "guest" &&
     guestMixerPromoCodeMatches(event.id, appliedPromoCode) &&
     guestMixerPromoCodeMatches(event.id, promoCode);
+  const isPerPerson = chargesEachNonMember(event.id);
+  // Estimate for per-person events; checkout also waives guests who are members.
+  const perPersonTotalCents = isPerPerson
+    ? eventCheckoutAmountCents(event.id, path, Number(form.guests) || 1)
+    : 0;
 
   const applyPromoCode = () => {
     if (guestMixerPromoCodeMatches(event.id, promoCode)) {
@@ -477,19 +501,22 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
     setError("");
     setDone("");
     try {
-      if (path === "guest" && !promoApplied) {
+      if (perPersonTotalCents > 0 || (path === "guest" && !promoApplied)) {
         const res = await fetch("/api/events/checkout", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ eventId: event.id, path, ...form }),
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.url) {
-          setError(data.error || "Could not start checkout.");
+        if (!data.free) {
+          if (!res.ok || !data.url) {
+            setError(data.error || "Could not start checkout.");
+            if (data.needsPayment) setPath("guest");
+            return;
+          }
+          window.location.href = data.url;
           return;
         }
-        window.location.href = data.url;
-        return;
       }
 
       const res = await fetch("/api/events/register", {
@@ -538,13 +565,18 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
         <PathButton
           active={path === "guest"}
           onClick={() => setPath("guest")}
-          label={promoApplied ? "Guest — Free ($0 with coupon)" : `Non-Member / Guest — ${OKTOBERFEST_PRICE_LABEL} each`}
+          label={promoApplied ? "Guest — Free ($0 with coupon)" : `Non-Member / Guest — ${mixerTicketPriceLabel(event.id)} each`}
         />
       </div>
       {signedIn && path === "member" && (
         <p className="text-xs text-emerald-700 font-semibold">Signed in as {portal.member?.email}. Member admission is complimentary.</p>
       )}
-      {(event.id === "oktoberfest" || event.id === "christmas-networking") && path === "guest" && (
+      {isPerPerson && (
+        <p className="text-xs text-slate-600">
+          Register up to 4 people, including yourself. Non-members are {mixerTicketPriceLabel(event.id)} each. Anyone whose email matches an active membership is free, and that is applied at checkout.
+        </p>
+      )}
+      {mixerAcceptsPromoCode(event.id) && path === "guest" && (
         <div className="space-y-1">
           <span className="block text-xs font-bold text-slate-700 uppercase">Coupon code</span>
           <div className="flex gap-2">
@@ -578,12 +610,14 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
         </div>
       )}
       <SharedFields form={form} setForm={setForm} eventId={event.id} path={path} />
-      <TermsAgreement checked={agreed} onChange={setAgreed} variant="light" includeRefund={path === "guest" && !promoApplied} />
+      <TermsAgreement checked={agreed} onChange={setAgreed} variant="light" includeRefund={perPersonTotalCents > 0 || (path === "guest" && !promoApplied)} />
       {error && <p className="text-sm text-red-700">{error}</p>}
       {done && <p className="text-sm text-emerald-700 font-semibold">{done}</p>}
       <button type="submit" disabled={busy || !agreed} className="btn-red px-5 py-3 rounded-xl text-xs font-bold uppercase tracking-wider disabled:opacity-50 inline-flex items-center gap-2">
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-        {path === "guest"
+        {perPersonTotalCents > 0
+          ? `Pay $${perPersonTotalCents / 100} and register`
+          : path === "guest"
           ? promoApplied
             ? "Register free with coupon ($0)"
             : `Pay ${guestTicketPriceLabel(Number(form.guests) || 1)} and register`

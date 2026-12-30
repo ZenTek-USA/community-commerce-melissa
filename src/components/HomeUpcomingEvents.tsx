@@ -20,6 +20,8 @@ import {
   CARDINAL_CHRISTMAS_INFO_HREF,
   formatEventDateLabel,
   getNextUpcomingEvents,
+  isMemberGuestMixerEvent,
+  mixerTicketPriceLabel,
   resolveSiteEventForItem,
   type EventRegistrationPath,
   type SiteEvent,
@@ -81,9 +83,7 @@ export default function HomeUpcomingEvents({
             const isLunch =
               siteEvent?.id === "lunch-and-learn" || siteEvent?.id === "pack-with-purpose";
             const isPackWithPurpose = siteEvent?.id === "pack-with-purpose";
-            const isMemberGuestMixer =
-              siteEvent?.id === "oktoberfest" || siteEvent?.id === "christmas-networking";
-            const isChristmasNetworking = siteEvent?.id === "christmas-networking";
+            const isMemberGuestMixer = isMemberGuestMixerEvent(siteEvent?.id);
             const kicker = siteEvent?.kicker || evt.category;
             const dateLabel = formatEventDateLabel(evt.date, siteEvent?.dateLabel);
             const detailsHref = siteEvent?.href || evt.registerHref || "/events";
@@ -102,7 +102,11 @@ export default function HomeUpcomingEvents({
                       src={evt.image}
                       alt={evt.title}
                       className={`w-full h-full object-cover ${
-                        isCardinalChristmas ? "object-top" : ""
+                        isCardinalChristmas
+                          ? "object-top"
+                          : siteEvent?.id === "new-year-networking"
+                            ? "object-[center_28%]"
+                            : ""
                       } group-hover:scale-105 transition-transform duration-500`}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#151922] via-[#151922]/30 to-black/40" />
@@ -234,7 +238,7 @@ export default function HomeUpcomingEvents({
                       </div>
                     </div>
                   ) : isMemberGuestMixer && siteEvent ? (
-                    /* Networking Mixer CTA (Free for Members / $20 for Non-Members) */
+                    /* Networking Mixer CTA (Free for Members / paid for Non-Members) */
                     <div className="space-y-2">
                       <button
                         onClick={() => onOpenRegistration(siteEvent)}
@@ -245,7 +249,7 @@ export default function HomeUpcomingEvents({
                       </button>
                       <div className="flex items-center justify-between text-xs pt-1 px-1">
                         <span className="text-slate-300 text-[11px]">
-                          <strong className="text-emerald-400">Members Free</strong> · {isChristmasNetworking ? "Non-Members $20" : "Guests $20"}
+                          <strong className="text-emerald-400">Members Free</strong> · {siteEvent.id === "oktoberfest" ? "Guests" : "Non-Members"} {mixerTicketPriceLabel(siteEvent.id)}
                         </span>
                         <Link
                           href={detailsHref}

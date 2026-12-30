@@ -16,7 +16,9 @@ import {
   CHRISTMAS_NETWORKING_PROMO_CODE,
   OKTOBERFEST_PROMO_CODE,
   TENT_OR_TREAT_PROMO_CODE,
+  chargesEachNonMember,
   christmasNetworkingPromoCodeMatches,
+  countNonMembers,
   eventCheckoutAmountCents,
   eventConfirmationCopy,
   eventMembershipStatus,
@@ -25,7 +27,9 @@ import {
   eventRegistrationFormType,
   getSiteEvent,
   getTentSpaceOption,
+  isMemberGuestMixerEvent,
   isPaidEventPath,
+  mixerTicketPriceLabel,
   oktoberfestPromoCodeMatches,
   tentPromoCodeMatches,
   validateEventRegistrationInput,
@@ -144,7 +148,7 @@ export async function POST(request: Request) {
 
     const {
       eventId,
-      path,
+      path: requestedPath,
       name,
       email,
       phone,
@@ -160,12 +164,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
 
+    const perPerson = chargesEachNonMember(eventId);
+    // On per-person events a member is free even if they picked the non-member option.
+    const path =
+      perPerson && requestedPath === "guest" && (await isActiveDirectoryMemberEmail(email))
+        ? "member"
+        : requestedPath;
+
     const rawPromo = body.promoCode ?? body.couponCode;
     if (isPaidEventPath(eventId, path, rawPromo, spaceOption)) {
       const checkoutMsg =
         eventId === "tent-or-treat"
           ? "Tent spaces are paid registrations ($50 - $75). Please continue through checkout."
-          : `Non-member tickets for ${event.title} are $20. Continue through checkout.`;
+          : `Non-member tickets for ${event.title} are ${mixerTicketPriceLabel(eventId)}. Continue through checkout.`;
       return NextResponse.json(
         { error: checkoutMsg },
         { status: 402 }
@@ -176,15 +187,27 @@ export async function POST(request: Request) {
     const signedInMatch = auth.status === "ok" && auth.member.email === email;
     const emailIsMember = signedInMatch || (await isActiveDirectoryMemberEmail(email));
 
-    if ((eventId === "oktoberfest" || eventId === "christmas-networking") && path === "member" && !emailIsMember) {
+    if (isMemberGuestMixerEvent(eventId) && path === "member" && !emailIsMember) {
       return NextResponse.json(
         {
           error:
-            "We could not match that email to an active membership. Use the non-member $20 checkout, or sign in to the member portal.",
+            `We could not match that email to an active membership. Use the non-member ${mixerTicketPriceLabel(eventId)} checkout, or sign in to the member portal.`,
           needsPayment: true,
         },
         { status: 403 }
       );
+    }
+
+    if (perPerson) {
+      const emails = [email, ...additionalGuests.map((guest) => guest.email)];
+      if ((await countNonMembers(emails, isActiveDirectoryMemberEmail)) > 0) {
+        return NextResponse.json(
+          {
+            error: `Non-member guests are ${mixerTicketPriceLabel(eventId)} each. Please continue through checkout.`,
+          },
+          { status: 402 }
+        );
+      }
     }
 
     const formType = eventRegistrationFormType(
@@ -230,7 +253,9 @@ export async function POST(request: Request) {
     if (existing) {
       return NextResponse.json(
         {
-          error: `This email (${email}) is already registered for ${event.title}! If you need to update your display details or scavenger hunt question, please contact us at info@communitycommercemelissa.org.`,
+          error: `This email (${email}) is already registered for ${event.title}! If you need to update ${
+            eventId === "cardinal-christmas" ? "your display details or scavenger hunt question" : "your registration"
+          }, please contact us at info@communitycommercemelissa.org.`,
           alreadyRegistered: true,
         },
         { status: 409 }
@@ -248,7 +273,10 @@ export async function POST(request: Request) {
       notes,
       membershipStatus: eventMembershipStatus(path, emailIsMember),
       pricing: eventPricing(eventId, path, rawPromo, spaceOption),
-      amountCents: eventCheckoutAmountCents(eventId, path, Number(guests), spaceOption, rawPromo),
+      // Per-person events only get here when everyone in the party is a member.
+      amountCents: perPerson
+        ? 0
+        : eventCheckoutAmountCents(eventId, path, Number(guests), spaceOption, rawPromo),
       paymentStatus: eventPaymentStatus(eventId, path, rawPromo, spaceOption),
       details: {
         phone,
