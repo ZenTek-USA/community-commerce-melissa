@@ -202,7 +202,7 @@ export function resolveCardinalChristmasImage(): string {
 }
 
 export function resolveNewYearNetworkingImage(): string {
-  return "/events/new-year-networking-night.jpg";
+  return "/events/ccm-networking-night-jan-2027.jpg";
 }
 
 export const SITE_EVENTS: SiteEvent[] = [
