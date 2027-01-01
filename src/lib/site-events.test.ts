@@ -472,6 +472,18 @@ describe("site events catalog", () => {
     assert.equal(five.ok, false);
   });
 
+  it("labels member sign-ups that are not on the member list in exports", () => {
+    const row = {
+      id: 1, eventId: "new-year-networking", eventTitle: "New Year", path: "member", kind: "attendance" as const,
+      name: "A", email: "a@example.com", phone: "", company: "", guests: "1", additionalGuests: [], notes: "",
+      membershipStatus: "member" as const, memberUnverified: true, pricing: "free" as const, amountCents: 0,
+      paymentStatus: "complimentary" as const, stripeSessionId: "", createdAt: "",
+    };
+    assert.ok(eventRegistrationCsvRows([row])[0].includes("member (not on member list)"));
+    assert.ok(eventCheckinRosterCsvRows([row])[0].includes("Member (not on member list)"));
+    assert.ok(eventRegistrationCsvRows([{ ...row, memberUnverified: false }])[0].includes("member"));
+  });
+
   it("filters out past events and returns at most the next 3 upcoming events chronologically", () => {
     const items = siteEventsAsItems();
     // On Oct 20, 2026, Oct 12 Lunch & Learn is past; the next 3 are Oct 26 Oktoberfest, Nov 16 Pack with Purpose, and Nov 27 Cardinal Christmas

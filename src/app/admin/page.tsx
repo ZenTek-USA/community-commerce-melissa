@@ -1195,7 +1195,13 @@ export default function AdminPage() {
                                 <Sparkles className="w-3 h-3 text-amber-400" />
                                 Member
                               </span>
-                            ) : (
+                            ) : null}
+                            {row.memberUnverified ? (
+                              <span className="mt-1 block text-[10px] font-bold text-red-400">
+                                Not on member list
+                              </span>
+                            ) : null}
+                            {row.membershipStatus !== "member" && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 text-[11px]">
                                 Non-member
                               </span>
@@ -1327,7 +1333,9 @@ export default function AdminPage() {
                   Membership Status
                 </span>
                 <span className="text-white font-medium mt-0.5 block">
-                  {activeModalRecord.membershipStatus === "member" ? "⭐ Active Member" : "Non-member"}
+                  {activeModalRecord.memberUnverified
+                    ? "Registered as member · email not on member list"
+                    : activeModalRecord.membershipStatus === "member" ? "⭐ Active Member" : "Non-member"}
                 </span>
               </div>
 

@@ -648,7 +648,9 @@ function OktoberfestForm({ event, portal }: { event: SiteEvent; portal: PortalSt
       </button>
       {!signedIn && path === "member" && (
         <p className="text-[11px] text-slate-500">
-          Use the email on your membership. No public portal link is required — we match the badge and free ticket by email.{" "}
+          {event.id === "new-year-networking"
+            ? "Use the email on your membership. We check member sign-ups and will contact you if we can't find yours."
+            : "Use the email on your membership. No public portal link is required — we match the badge and free ticket by email."}{" "}
           <Link href="/member-portal" className="text-red-700 font-bold">Sign in</Link> if you already have an account.
         </p>
       )}

@@ -17,6 +17,7 @@ import {
   CHRISTMAS_NETWORKING_PROMO_CODE,
   OKTOBERFEST_PROMO_CODE,
   TENT_OR_TREAT_PROMO_CODE,
+  acceptsUnverifiedMembers,
   christmasNetworkingPromoCodeMatches,
   eventCheckoutAmountCents,
   eventConfirmationCopy,
@@ -180,7 +181,8 @@ export async function POST(request: Request) {
     const signedInMatch = auth.status === "ok" && auth.member.email === email;
     const emailIsMember = signedInMatch || (await isActiveDirectoryMemberEmail(email));
 
-    if (isMemberGuestMixerEvent(eventId) && path === "member" && !emailIsMember) {
+    const memberUnverified = isMemberGuestMixerEvent(eventId) && path === "member" && !emailIsMember;
+    if (memberUnverified && !acceptsUnverifiedMembers(eventId)) {
       return NextResponse.json(
         {
           error:
@@ -216,7 +218,9 @@ export async function POST(request: Request) {
       eventId === "cardinal-christmas"
         ? "Cardinal Christmas Trail Location & Storefront Display"
         : path === "member"
-          ? "Member (complimentary)"
+          ? memberUnverified
+            ? "Member (complimentary) — email is NOT on the member list, please check"
+            : "Member (complimentary)"
           : path === "guest"
             ? isComplimentaryOktoberfestGuest
               ? `Guest (Complimentary — Coupon ${OKTOBERFEST_PROMO_CODE})`
@@ -269,6 +273,7 @@ export async function POST(request: Request) {
         additionalGuests,
         notes,
         pathLabel,
+        ...(memberUnverified ? { memberUnverified: true } : {}),
         ...(cardinalChristmas ? { cardinalChristmas } : {}),
         ...(spaceOption ? { spaceOption, spaceName: getTentSpaceOption(spaceOption).name } : {}),
         ...(isComplimentaryOktoberfestGuest ? { promoCode: OKTOBERFEST_PROMO_CODE } : {}),

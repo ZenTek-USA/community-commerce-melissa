@@ -404,6 +404,11 @@ export function isMemberGuestMixerEvent(eventId: string | undefined | null): boo
   return eventId === "oktoberfest" || eventId === "christmas-networking" || eventId === "new-year-networking";
 }
 
+/** Events where staff check memberships by hand, so every member sign-up is accepted. */
+export function acceptsUnverifiedMembers(eventId: SiteEventId): boolean {
+  return eventId === "new-year-networking";
+}
+
 export function mixerTicketPriceCents(eventId: SiteEventId): number {
   return eventId === "new-year-networking" ? NEW_YEAR_NETWORKING_PRICE_CENTS : OKTOBERFEST_PRICE_CENTS;
 }
@@ -897,6 +902,8 @@ export type EventRegistrationRecord = {
   notes: string;
   cardinalChristmas?: CardinalChristmasFormDetails;
   membershipStatus: EventMembershipStatus;
+  /** Registered as a member, but the email was not on the member list at the time. */
+  memberUnverified?: boolean;
   pricing: EventPricing;
   amountCents: number;
   paymentStatus: EventPaymentStatus;
@@ -932,7 +939,7 @@ export function eventRegistrationCsvRows(rows: EventRegistrationRecord[]): Array
     row.company,
     row.guests,
     formatAdditionalGuests(row.additionalGuests || []),
-    row.membershipStatus,
+    row.memberUnverified ? "member (not on member list)" : row.membershipStatus,
     row.pricing,
     (row.amountCents / 100).toFixed(2),
     row.paymentStatus,
@@ -1051,7 +1058,11 @@ export function eventCheckinRosterCsvRows(rows: EventRegistrationRecord[]): Arra
       "Primary Registrant",
       row.name || row.email,
       row.company || "",
-      row.membershipStatus === "member" ? "Member" : "Non-member",
+      row.memberUnverified
+        ? "Member (not on member list)"
+        : row.membershipStatus === "member"
+          ? "Member"
+          : "Non-member",
       row.paymentStatus,
       amountStr,
       row.createdAt,

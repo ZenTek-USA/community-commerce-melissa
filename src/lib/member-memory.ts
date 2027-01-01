@@ -222,6 +222,7 @@ export function saveMemoryEventRegistration(input: {
         ? (details.cardinalChristmas as CardinalChristmasFormDetails)
         : undefined,
     membershipStatus: input.membershipStatus || "non_member",
+    memberUnverified: details.memberUnverified === true,
     pricing: input.pricing || "free",
     amountCents: input.amountCents || 0,
     paymentStatus: input.paymentStatus || "complimentary",
