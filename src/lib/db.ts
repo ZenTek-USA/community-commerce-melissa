@@ -746,6 +746,7 @@ function mapEventRegistrationRow(row: {
         ? (details.cardinalChristmas as CardinalChristmasFormDetails)
         : undefined,
     membershipStatus: (row.membership_status || "non_member") as EventMembershipStatus,
+    memberUnverified: details.memberUnverified === true,
     pricing: (row.pricing || "free") as EventPricing,
     amountCents: Number(row.amount_cents || 0),
     paymentStatus: (row.payment_status || "complimentary") as EventPaymentStatus,
